@@ -1212,8 +1212,7 @@ connection mark.**
 Repeat the command to add more marks.
 
 You can set the connection mark with `set connection-mark` in the
-`forward filter`, `output filter`, and `output raw` rule sets and in custom rule
-sets.
+`forward filter` and `output filter` rule sets and in custom rule sets.
 ```
 
 Example:
@@ -1324,11 +1323,15 @@ set firewall ipv4 input filter rule 10 limit burst 10
 
 ```{cfgcmd} set firewall ipv4 name \<name\> rule \<1-999999\> recent time [second | minute | hour]
 
-**Match packets whose source address sent more than the
-specified number of packets in the specified period.**
+**Match packets that arrive from the same source address faster than the
+specified rate.**
 
-- `recent count`: The number of packets.
-- `recent time`: The period of time: `second`, `minute`, or `hour`.
+The rate is `recent count` packets per `recent time`. Up to `recent count`
+packets can arrive without matching.
+
+- `recent count`: The number of packets per period, and the number of packets
+  that can arrive without matching.
+- `recent time`: The period: `second`, `minute`, or `hour`.
 
 Configure both `recent count` and `recent time` in the rule. Otherwise, the
 commit fails.
@@ -1769,10 +1772,14 @@ For the `synproxy` action to work, ensure that:
   connection, and the action no longer applies to it.
 - A rule with the `notrack` action in the `prerouting raw` rule set exempts the
   client's connection request from connection tracking. The rule must match only
-  that request, for example with `protocol tcp`, `tcp flags syn`, and the
-  service's destination port. Without such a rule, connection tracking
-  classifies the request as `new`, and the `synproxy` action does not apply to
-  the request.
+  that request, for example with `protocol tcp`, `tcp flags syn`,
+  `tcp flags not ack`, the service's destination address, and the service's
+  destination port. Without such a rule, connection tracking classifies the
+  request as `new`, and the `synproxy` action does not apply to the request.
+- The command `set firewall global-options state-policy invalid action` is not
+  configured. With this command configured, the firewall applies the action to
+  the client's final handshake packet (in the `invalid` state) before that
+  packet reaches the `synproxy` rule.
 
 ```{cfgcmd} set firewall ipv4 [forward | input | output] filter rule \<1-999999\> synproxy tcp mss \<501-65535\>
 ```
@@ -2103,8 +2110,8 @@ processing points work with the modified packet.
 
 Packet modifications are available in the `forward filter`, `output filter`,
 `output raw`, and `prerouting raw` base rule sets, and in custom rule sets. Of
-these, only the `forward filter`, `output filter`, and `output raw` base rule
-sets and custom rule sets can set the connection mark.
+these, only the `forward filter` and `output filter` base rule sets and
+custom rule sets can set the connection mark.
 
 ```{cfgcmd} set firewall ipv4 [forward | output] filter rule \<1-999999\> set dscp \<0-63\>
 ```
@@ -2191,6 +2198,10 @@ packet.**
 
 The connection mark is a number that stays with the connection in connection
 tracking. Rules can use it in the `connection-mark` criterion.
+
+Because the firewall applies the `output raw` rule set before connection
+tracking, a connection mark set in this rule set is not stored. Set the
+connection mark in the `forward filter` or `output filter` rule set instead.
 ```
 
 Example:
