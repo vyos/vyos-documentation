@@ -2114,7 +2114,9 @@ Packet modifications are available in the `forward filter`, `output filter`,
 `output raw`, and `prerouting raw` base rule sets, and in custom rule sets. Of
 these, only the `forward filter` and `output filter` base rule sets, and
 custom rule sets that receive packets from these base rule sets or from the
-zone-based firewall, can set the connection mark.
+zone-based firewall, can set the connection mark. The `output raw` rule set can
+set the connection mark only on TCP reset packets that the firewall generates
+for a tracked connection.
 
 ```{cfgcmd} set firewall ipv4 [forward | output] filter rule \<1-999999\> set dscp \<0-63\>
 ```
