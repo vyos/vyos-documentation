@@ -1242,9 +1242,14 @@ connection mark.**
 
 Repeat the command to add more marks.
 
-You can set the connection mark with `set connection-mark` in the
-`forward filter` and `output filter` rule sets and in custom rule sets that
-receive packets from these base rule sets or from the zone-based firewall.
+You can set the connection mark with `set connection-mark` in the following rule
+sets:
+
+- The `forward filter` and `output filter` rule sets.
+- Custom rule sets, except custom rule sets that the `prerouting raw` rule set
+  sends packets to.
+- The `output raw` rule set, only for TCP reset packets and ICMP error messages
+  that the router generates for packets of a tracked connection.
 ```
 
 Example:
@@ -2142,12 +2147,15 @@ modifications before it applies the rule's action, so subsequent rules and
 processing points work with the modified packet.
 
 Packet modifications are available in the `forward filter`, `output filter`,
-`output raw`, and `prerouting raw` base rule sets, and in custom rule sets. Of
-these, only the `forward filter` and `output filter` base rule sets, and
-custom rule sets that receive packets from these base rule sets or from the
-zone-based firewall, can set the connection mark. The `output raw` rule set can
-set the connection mark only for TCP reset packets and ICMP error messages that
-the router generates for packets of a tracked connection.
+`output raw`, and `prerouting raw` base rule sets, and in custom rule sets.
+
+Of these, the following rule sets can set the connection mark:
+
+- The `forward filter` and `output filter` base rule sets.
+- Custom rule sets, except custom rule sets that the `prerouting raw` rule set
+  sends packets to.
+- The `output raw` base rule set, only for TCP reset packets and ICMP error
+  messages that the router generates for packets of a tracked connection.
 
 ```{cfgcmd} set firewall ipv4 [forward | output] filter rule \<1-999999\> set dscp \<0-63\>
 ```
@@ -2235,15 +2243,14 @@ packet.**
 The connection mark is a number that stays with the connection in connection
 tracking. Rules can use it in the `connection-mark` criterion.
 
-A connection mark is not stored when set in the following rule sets, because the
-firewall applies them before connection tracking:
+You can set the connection mark with `set connection-mark` in the following rule
+sets:
 
-- The `output raw` rule set, except for TCP reset packets and ICMP error
-  messages that the router generates for packets of a tracked connection.
-- A custom rule set that a `prerouting raw` rule sends packets to.
-
-Set the connection mark in the `forward filter` or `output filter` rule set
-instead.
+- The `forward filter` and `output filter` rule sets.
+- Custom rule sets, except custom rule sets that the `prerouting raw` rule set
+  sends packets to.
+- The `output raw` rule set, only for TCP reset packets and ICMP error messages
+  that the router generates for packets of a tracked connection.
 ```
 
 Example:
