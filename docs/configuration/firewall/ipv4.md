@@ -75,6 +75,8 @@ You can configure the rules for the `output` processing point under
 You can configure the global state policy under
 `set firewall global-options state-policy ...`.
 
+(firewall-ipv4-rule-sets)=
+
 ## Rule sets
 
 The firewall uses **rule sets** to process packets. A rule set includes
