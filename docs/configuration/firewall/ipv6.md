@@ -1216,9 +1216,14 @@ connection mark.**
 
 Repeat the command to add more marks.
 
-You can set the connection mark with `set connection-mark` in the
-`forward filter` and `output filter` rule sets and in custom rule sets that
-receive packets from these base rule sets or from the zone-based firewall.
+You can set the connection mark with `set connection-mark` in the following rule
+sets:
+
+- The `forward filter` and `output filter` rule sets.
+- Custom rule sets, except custom rule sets that the `prerouting raw` rule set
+  sends packets to.
+- The `output raw` rule set, only for TCP reset packets and ICMP error messages
+  that the router generates for packets of a tracked connection.
 ```
 
 Example:
