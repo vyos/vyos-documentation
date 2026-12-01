@@ -217,7 +217,7 @@ For more information, see {ref}`isis`.
 
 Use the following commands to enable SR on OSPF.
 
-```{cfgcmd} set protocols ospf parameters opaque-lsa
+```{cfgcmd} set protocols ospf capability opaque
 
 **Enable Opaque {abbr}`LSA (Link State Advertisement)`
 ([RFC 2370](https://datatracker.ietf.org/doc/html/rfc2370)) in OSPF.**
@@ -228,7 +228,7 @@ Opaque LSAs are required to transport MPLS labels via OSPF.
 Example:
 
 ```none
-set protocols ospf parameters opaque-lsa
+set protocols ospf capability opaque
 ```
 
 ```{cfgcmd} set protocols ospf segment-routing global-block high-label-value \<16-1048575\>
@@ -532,7 +532,7 @@ set interfaces loopback lo address 198.51.100.1/32
 set interfaces ethernet eth0 address 192.0.2.1/24
 set protocols ospf area 0 network '192.0.2.0/24'
 set protocols ospf area 0 network '198.51.100.1/32'
-set protocols ospf parameters opaque-lsa
+set protocols ospf capability opaque
 set protocols ospf parameters router-id '198.51.100.1'
 set protocols ospf segment-routing global-block high-label-value '1100'
 set protocols ospf segment-routing global-block low-label-value '1000'
@@ -547,7 +547,7 @@ set interfaces loopback lo address 198.51.100.2/32
 set interfaces ethernet eth0 address 192.0.2.2/24
 set protocols ospf area 0 network '192.0.2.0/24'
 set protocols ospf area 0 network '198.51.100.2/32'
-set protocols ospf parameters opaque-lsa
+set protocols ospf capability opaque
 set protocols ospf parameters router-id '198.51.100.2'
 set protocols ospf segment-routing global-block high-label-value '1100'
 set protocols ospf segment-routing global-block low-label-value '1000'
