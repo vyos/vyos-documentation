@@ -446,46 +446,64 @@ boot, after which it can be configured like any other interface.
 
 ### Renaming an interface
 
-Renaming an interface means changing both the configuration and the mapping
-file. Changing only one of them leaves the old name's settings orphaned and
-the new name unconfigured.
+A name is stored in two places: the configuration and the mapping file. Both
+are changed by one command, so neither can be left behind.
 
-To rename `eth1` to `eth23`:
+```{opcmd} rename interfaces ethernet \<interface\> to \<name\>
 
-```{code-block} none
-vyos@vyos:~$ configure
-vyos@vyos# rename interfaces ethernet eth1 to interfaces ethernet eth23
-vyos@vyos# commit
-vyos@vyos# save
-vyos@vyos# exit
-```
+Rename `<interface>` to `<name>`, which has to be an ethernet name such as
+`eth23`. If `<name>` already belongs to another interface, the two swap
+names.
 
-Then change the key in the mapping file, leaving its value untouched:
+The command lists how the saved configuration will be changed and asks for
+confirmation. It changes nothing on the running system: the interface keeps
+its current name and configuration until the next reboot. At boot, the
+interface comes up under its new name and the configuration is renamed with
+it, before it is loaded. That covers the interface's own node — addresses,
+VLANs and everything else configured under it — and every other node which
+refers to the interface by name, such as a bond or bridge member, a
+`source-interface`, a routing protocol interface, or a firewall
+`inbound-interface`. A VLAN sub-interface reference like `eth1.10` follows
+as well.
 
-```{code-block} none
-vyos@vyos:~$ sudo vi /config/interface-mapping.json
-```
+A description which happens to contain the interface name, and a wildcard
+like `eth1*`, are not changed.
 
-```{code-block} none
-{
-  "version": 1,
-  "interfaces": {
-    "eth0": "ID_NET_NAME_SLOT=ens18",
-    "eth23": "ID_PATH=pci-0000:00:13.0"
-  }
-}
-```
+:::{code-block} none
+vyos@vyos:~$ rename interfaces ethernet eth1 to eth23
+'eth1' becomes 'eth23' on the next boot.
 
-The new name is applied on the next boot:
+The saved configuration is changed to match:
+  interfaces pseudo-ethernet peth0 source-interface eth1 -> eth23
+  protocols ospf interface eth1 -> eth23
+  interfaces ethernet eth1 -> eth23
 
-```{code-block} none
+Unsaved configuration changes are lost on reboot - save them first to keep them.
+Rename the interface? [y/N] y
+Reboot for the new name to take effect.
 vyos@vyos:~$ reboot
+:::
 ```
+
+Renames which wait for the same reboot are combined: renaming `eth23` again
+only changes the name `eth1` will get, and renaming `eth23` back to `eth1`
+cancels the rename without a reboot. Completion offers the names as they
+will be after the reboot.
+
+The rename is refused if the saved configuration already has a node for
+`<name>` which belongs to an interface that is not being renamed itself.
 
 :::{note}
-The mapping file belongs to the `vyattacfg` group and is edited with
-`sudo`. It lives on the config volume and therefore survives an image
-upgrade.
+The rename is carried into the configuration the system boots from, so a
+`save` between the rename and the reboot does not undo it. Unsaved changes
+are lost by the reboot as always.
+:::
+
+:::{note}
+The mapping file belongs to the `vyattacfg` group. It lives on the config
+volume and therefore survives an image upgrade. Edit it by hand only to
+change which hardware a name is bound to; renaming is done with the command
+above.
 :::
 
 ### Migrating from hw-id
