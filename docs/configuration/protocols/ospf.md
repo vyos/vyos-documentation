@@ -228,7 +228,8 @@ default route only when its routing table contains a default route.
 Example:
 
 ```none
-set protocols ospf default-information originate always metric 100
+set protocols ospf default-information originate always
+set protocols ospf default-information originate metric 100
 ```
 
 ```{cfgcmd} set protocols ospf distance global \<1-255\>
@@ -283,7 +284,7 @@ set protocols ospf distance ospf external 150
 **Log state changes of the router's OSPF neighbors.**
 
 Without `detail`, the router logs a state change of a neighbor when the neighbor
-reaches the Full state, and when the neighbor returns to an earlier state.
+reaches the Full state or returns to an earlier state.
 
 With `detail`, the router logs all state changes of a neighbor.
 ````
@@ -365,7 +366,7 @@ set protocols ospf parameters abr-type standard
 
 **Configure all interfaces as passive.**
 
-A passive interface does not send OSPF Hello packets and ignores the OSPF
+A passive interface does not send OSPF Hello packets and ignores OSPF
 packets that it receives. The router forms no adjacency with other routers
 through a passive interface. The router still advertises the interface's network
 in OSPF.
@@ -412,11 +413,11 @@ set protocols ospf maximum-paths 8
 **Configure how often the router runs the LSA refresh process.**
 
 The router refreshes each LSA it originates at intervals of at most 30 minutes.
-Each run of the process refreshes only the LSAs that reach 30 minutes between
+Each run of the process refreshes only LSAs that reach 30 minutes between
 the previous run and this run.
 
 For example, with 10 seconds, the router runs the process every 10 seconds. In
-each run, the process refreshes the LSAs that reach 30 minutes during the
+each run, the process refreshes LSAs that reach 30 minutes during the
 previous 10 seconds.
 
 The value is in seconds. The specified number of seconds is rounded down to a
@@ -435,7 +436,7 @@ set protocols ospf refresh timers 30
 
 **Configure the delay and the hold times of the SPF recalculation.**
 
-The router recalculates the shortest paths when the LSAs in its
+The router recalculates the shortest paths when LSAs in its
 {abbr}`LSDB (Link-State Database)` change, for example, after a link goes up or
 down or an interface cost changes. The delay and the hold times limit how often
 the router recalculates the shortest paths. Each value is in milliseconds.
@@ -640,12 +641,12 @@ set protocols ospf area 1 area-type stub default-cost 10
 
 Routers in an NSSA receive external routes only from ASBRs within the same NSSA.
 A translator, an ABR of the NSSA, advertises these external routes to other
-areas, except stub areas and other NSSAs. By default, the ABRs of the NSSA elect
+areas, except stub areas and other NSSAs. By default, NSSA ABRs elect
 one translator. The command
 {cfgcmd}`set protocols ospf area <number> area-type nssa translate <always|candidate|never>`
 changes the role of an ABR.
 
-The ABRs of the NSSA also advertise into the NSSA the summaries of the networks
+NSSA ABRs also advertise into the NSSA the summaries of the networks
 of other areas and a default route, which the routers use to reach all other
 external destinations.
 
@@ -924,6 +925,9 @@ The router sends a digest calculated from the key to the ABR with the router ID
 `A.B.C.D` in OSPF packets instead of the key, and accepts only OSPF
 packets from the ABR that carry a valid digest.
 
+The key takes effect only when the backbone area uses MD5 authentication
+(`set protocols ospf area 0 authentication md5`).
+
 Configure the same key ID and key on the ABR.
 ````
 
@@ -1118,8 +1122,8 @@ set protocols ospf interface eth0 bandwidth 1000
 
 **Configure the OSPF cost of the specified interface.**
 
-The router uses this cost instead of the cost that it calculates from the
-bandwidth of the interface.
+The router uses this cost instead of the cost calculated from the interface
+bandwidth and the reference bandwidth.
 ````
 
 Example:
@@ -1263,10 +1267,13 @@ set protocols ospf interface eth1 network point-to-point
 **Configure the priority of the router in the election of the designated router
 on the specified interface.**
 
-The router with the highest priority becomes the designated router. When the
-priorities are equal, the router with the highest router ID becomes the
-designated router. The router with the priority 0 does not take part in the
-election. The default is 1.
+When the designated router is elected, the router with the highest priority
+becomes the designated router. When the priorities are equal, the router with
+the highest router ID becomes the designated router. An existing designated
+router retains its role even if a router with a higher priority joins later.
+The router with the priority 0 does not take part in the election.
+
+The default is `1`.
 ````
 
 Example:
@@ -1346,12 +1353,12 @@ set protocols ospf interface eth1 ldp-sync disable
 specified interface while it waits for LDP to report that it has learned all
 labels.**
 
-The value is in seconds. When the specified number of seconds has passed without
-this report, the router restores the configured cost of the interface. Without
-this command or with the value 0, the router keeps the maximum cost of the
-interface until LDP reports that it has learned all labels. The value overrides
-the one configured with {cfgcmd}`set protocols ospf ldp-sync holddown <seconds>`
-for this interface.
+The value is in seconds. When the specified number of seconds has passed
+without this report, the router restores the configured cost of the
+interface. Without this command, the interface uses the value configured with
+{cfgcmd}`set protocols ospf ldp-sync holddown <seconds>`. With the value 0 or
+when no holddown is configured, the router keeps the maximum cost of the
+interface until LDP reports that it has learned all labels.
 ````
 
 Example:
@@ -1457,7 +1464,7 @@ set protocols ospf graceful-restart helper enable router-id 192.0.2.2
 ````{cfgcmd} set protocols ospf graceful-restart helper no-strict-lsa-checking
 
 **Enable the router to keep its adjacencies with neighbors that restart OSPF
-gracefully even when the LSAs change.**
+gracefully even when LSAs change.**
 
 Without this command, the router keeps its adjacency with a restarting neighbor
 only until a new or changed LSA that describes the topology of the network or
@@ -1490,8 +1497,8 @@ set protocols ospf graceful-restart helper supported-grace-time 300
 ````{cfgcmd} set protocols ospf graceful-restart helper planned-only
 
 **Enable the router to keep its adjacencies with neighbors that restart OSPF
-gracefully only when the reason for the restart is a planned restart or upgrade
-of the OSPF software.**
+gracefully only when the reason for the restart is a planned restart or
+OSPF software upgrade.**
 
 A restarting neighbor states the reason for the restart in the opaque LSA.
 Without this command, the router keeps its adjacencies for any reason.
@@ -1574,7 +1581,7 @@ The router redistributes the routes of the specified route source from the main
 routing table. To redistribute the routes of another routing table, use
 {cfgcmd}`set protocols ospf redistribute table <1-200>`.
 
-The router advertises the redistributed routes to other routers as external
+The router advertises redistributed routes to other routers as external
 routes.
 ````
 
@@ -1659,7 +1666,7 @@ set protocols ospf redistribute static metric-type 1
 source.**
 
 The router redistributes only routes that the route map permits. The route
-map can also set the metric, the metric type, and the tag of the redistributed
+map can also set the metric, the metric type, and the tag of redistributed
 routes. The route map must exist. Otherwise, the commit fails.
 ````
 
@@ -1808,7 +1815,7 @@ state ID advertised by the router itself.**
 **Show the OSPF-LDP synchronization state of the router's interfaces.**
 ````
 
-````{opcmd} show ip ospf mpls ldp-sync \<interface\>
+````{opcmd} show ip ospf mpls ldp-sync interface \<interface\>
 
 **Show the OSPF-LDP synchronization state for the specified interface.**
 ````
@@ -1867,10 +1874,10 @@ show ip route ospf
 
 ### Example 2: Loopback address redistribution and default route advertisement
 
-The following example extends the previous one. Each router redistributes its
-loopback address into OSPF as an external route, and Node 1 also advertises a
-default route to Node 2. Each router uses a route map to limit the
-redistribution to the loopback address.
+The following example redistributes the loopback address of each router into
+OSPF as an external route, and Node 1 also advertises a default route to Node 2.
+Each router uses a route map to limit the redistribution to the loopback
+address.
 
 Node 1:
 
@@ -1908,10 +1915,11 @@ set policy route-map CONNECT rule 10 match interface lo
 ### Example 3: OSPF and IGP-LDP synchronization
 
 The following example enables OSPF and LDP on a router and turns on the IGP-LDP
-synchronization. With the synchronization, the router does not use an OSPF
-interface for traffic until LDP has learned the labels from the neighbor on that
-interface. The router applies the synchronization to all interfaces that run
-OSPF, except the loopback interface.
+synchronization. With the synchronization, the router sets the OSPF cost of an
+interface to the maximum, 65535, until LDP has learned the labels from the
+neighbor on that interface. Until then, the router uses the interface only when
+no other path exists. The router applies the synchronization to all interfaces
+that run OSPF, except the loopback interface.
 
 Node 1:
 
