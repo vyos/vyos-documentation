@@ -107,6 +107,8 @@ The router divides the reference bandwidth by an interface's bandwidth and
 rounds the result to the nearest integer. The cost is at least 1 and at most
 65535. A loopback interface has the cost 0.
 
+The reference bandwidth is in Mbit/s. The default is 100.
+
 The bandwidth of an interface is the value of
 {cfgcmd}`set protocols ospf interface <interface> bandwidth <number>` or, when
 this is not set, the speed that the router detects for the interface. When the
@@ -470,7 +472,7 @@ labels from the neighbor on that interface. This traffic may be lost. With
 synchronization, the router sets the OSPF cost of the interface to the maximum,
 65535, until LDP reports that it has learned all labels from the neighbor. Then
 the router restores the configured cost. Until then, the router uses the
-interface only when no other path exists.
+interface only when no other path has a lower total cost.
 
 The router does not apply the synchronization to loopback interfaces.
 ```
@@ -1337,8 +1339,8 @@ labels from the neighbors on that interface. This traffic may be lost. With
 synchronization, the router sets the OSPF cost of the interface to the maximum,
 65535, until LDP reports that it has learned all labels from the neighbors. Then
 the router restores the configured cost. Until then, the router uses the
-interface only when no other path exists. Without synchronization, the router
-uses the configured cost of the interface at all times.
+interface only when no other path has a lower total cost. Without
+synchronization, the router always uses the configured interface cost.
 ````
 
 Example:
@@ -1918,8 +1920,8 @@ The following example enables OSPF and LDP on a router and turns on the IGP-LDP
 synchronization. With the synchronization, the router sets the OSPF cost of an
 interface to the maximum, 65535, until LDP has learned the labels from the
 neighbor on that interface. Until then, the router uses the interface only when
-no other path exists. The router applies the synchronization to all interfaces
-that run OSPF, except the loopback interface.
+no other path has a lower total cost. The router applies the synchronization to
+all interfaces that run OSPF, except the loopback interface.
 
 Node 1:
 
