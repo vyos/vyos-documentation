@@ -1208,6 +1208,16 @@ O   192.168.0.0/24 [110/1] is directly connected, eth0, weight 1, 00:03:51
 
 ## OSPFv3 (IPv6)
 
+OSPFv3 uses the same concepts as OSPFv2: areas, interface costs, LSAs, and the
+shortest path calculation. The differences that affect the configuration are:
+
+- OSPFv3 is enabled per interface, not by network prefix. There is no `network`
+  command.
+- To run OSPFv3 on an interface, assign the interface to an area. The router
+  advertises the IPv6 prefixes of the interface in this area.
+- OSPFv3 routers exchange IPv6 prefixes, but the router ID and the area ID
+  remain 32-bit numbers written like IPv4 addresses.
+
 (ospf-v3-configuration)=
 
 ### Configuration
@@ -1216,183 +1226,771 @@ O   192.168.0.0/24 [110/1] is directly connected, eth0, weight 1, 00:03:51
 
 #### General
 
-VyOS does not have a special command to start the OSPFv3 process. The OSPFv3
-process starts when the first ospf enabled interface is configured.
+The router runs OSPFv3 when the configuration contains any
+`set protocols ospfv3` command. The commands in this section configure the
+general OSPFv3 settings of the router.
 
-```{cfgcmd} set protocols ospfv3 interface \<interface\> area \<number\>
+To run OSPFv3 in a {abbr}`VRF (Virtual Routing and Forwarding)` instance, use
+the same commands under `set vrf name <name> protocols ospfv3`. An interface
+that you configure in a VRF instance must be a member of this VRF. Otherwise,
+the commit fails.
 
-   This command specifies the OSPFv3 enabled interface. This command is also
-   used to enable the OSPF process. The area number can be specified in
-   decimal notation in the range from 0 to 4294967295. Or it can be specified
-   in dotted decimal notation similar to ip address.
+````{cfgcmd} set protocols ospfv3 interface \<interface\> area \<x.x.x.x | x\>
+
+**Enable OSPFv3 on the specified interface and assign the interface to the
+specified area.**
+
+The router advertises the interface's IPv6 prefixes in this area.
+
+The area number is a decimal number from 0 to 4294967295 or a dotted decimal
+number like an IPv4 address. Area 0, or 0.0.0.0, is the backbone area.
+
+The interface must exist. Otherwise, the commit fails.
+````
+
+Example:
+
+```none
+set protocols ospfv3 interface eth0 area 0
 ```
 
+````{cfgcmd} set protocols ospfv3 auto-cost reference-bandwidth \<1-4294967\>
 
-```{cfgcmd} set protocols ospfv3 parameters router-id \<rid\>
+**Configure the reference bandwidth that the router uses to calculate the cost
+of interfaces.**
 
-This command sets the router-ID of the OSPFv3 process. The router-ID may be
-an IP address of the router, but need not be – it can be any arbitrary
-32bit number. However it MUST be unique within the entire OSPFv3 domain to
-the OSPFv3 speaker – bad things will happen if multiple OSPFv3 speakers are
-configured with the same router-ID!
+The router divides the reference bandwidth by an interface's bandwidth and
+rounds the result to the nearest integer. The cost is at least 1. A loopback
+interface has the cost 0.
+
+The reference bandwidth is in Mbit/s. The default is 100.
+
+The bandwidth of an interface is the speed that the router detects for the
+interface. When the router detects no speed, it uses 10000 Mbit/s. A cost set
+with {cfgcmd}`set protocols ospfv3 interface <interface> cost <number>`
+replaces the calculated cost.
+````
+
+Example:
+
+```none
+set protocols ospfv3 auto-cost reference-bandwidth 1000
+```
+
+With this value, an interface with a bandwidth of 1000 Mbit/s or more has the
+cost 1, and an interface with a bandwidth of 100 Mbit/s has the cost 10.
+
+````{cfgcmd} set protocols ospfv3 parameters router-id \<A.B.C.D\>
+
+**Configure the router ID that identifies the router in OSPFv3.**
+
+The router ID is a 32-bit number written as an IPv4 address. The router ID does
+not need to be an address of the router. Each router in the AS must use a unique
+router ID. A router drops the OSPFv3 packets that carry its own router ID, so
+directly connected routers with the same router ID do not exchange routing
+information with each other.
+
+When no router ID is configured, the router selects one automatically. A new
+router ID takes effect immediately only when the router has no neighbor in the
+Full state. Otherwise, restart OSPFv3 with `restart ospfv3`.
+
+:::{warning}
+Restarting OSPFv3 resets all OSPFv3 neighbors of the router, including the
+neighbors in VRF instances.
+:::
+````
+
+Example:
+
+```none
+set protocols ospfv3 parameters router-id 192.0.2.1
 ```
 
 (ospf-v3-optional)=
 
 #### Optional
 
-```{cfgcmd} set protocols ospfv3 distance global \<distance\>
+The commands in this section are optional and adjust the behavior of OSPFv3 on
+the router.
 
-This command change distance value of OSPFv3 globally.
-The distance range is 1 to 255.
+````{cfgcmd} set protocols ospfv3 default-information originate [always] [metric \<0-16777214\>] [metric-type \<1|2\>] [route-map \<name\>]
+
+**Advertise a default route into OSPFv3.**
+
+The router advertises the default route, `::/0`, to other OSPFv3 routers as an
+external route. Routers can install this route and use it for destinations
+without a more specific route. Without `always`, the router advertises the
+default route only when its routing table contains a default route.
+
+- `metric <0-16777214>`: The metric of the default route. When no metric is
+  configured, the metric is 10, or 1 with `always`.
+- `metric-type <1|2>`: The OSPF external metric type of the default route. The
+  default is 2.
+
+  When multiple routers advertise a default route, the metric type determines
+  how OSPFv3 routers use the metric and the shortest-path cost to the
+  advertising router to select the default route. Default routes with the
+  metric of type 1 always take precedence over default routes with the metric of
+  type 2. Default routes with the metric of the same type are compared as
+  follows:
+
+  - `1`: Routers compare the sum of the metric and the shortest-path cost.
+  - `2`: Routers compare the metric first and use the shortest-path cost only to
+    select between default routes with the same metric.
+
+- `route-map <name>`: The router applies the route map to the default route and
+  advertises the default route only when the route map permits it. The route
+  map can also set the metric and the metric type. The route map must exist.
+  Otherwise, the commit fails.
+````
+
+Example:
+
+```none
+set protocols ospfv3 default-information originate always
+set protocols ospfv3 default-information originate metric 100
 ```
-```{cfgcmd} set protocols ospfv3 distance ospfv3 \<external|inter-area|intra-area\> \<distance\>
 
-This command change distance value of OSPFv3. The arguments are the
-distance values for external routes, inter-area routes and intra-area
-routes respectively. The distance range is 1 to 255.
+````{cfgcmd} set protocols ospfv3 distance global \<1-255\>
+
+**Configure the administrative distance of OSPFv3 routes.**
+
+If the routing table contains multiple routes to the same destination, the
+router uses the route with the lowest administrative distance.
+
+By default, the distance of OSPFv3 routes is 110.
+
+A distance configured for a specific route type with
+`set protocols ospfv3 distance ospfv3 <external|inter-area|intra-area> <1-255>`
+takes precedence over `distance global`.
+````
+
+Example:
+
+```none
+set protocols ospfv3 distance global 100
+```
+
+````{cfgcmd} set protocols ospfv3 distance ospfv3 \<external|inter-area|intra-area\> \<1-255\>
+
+**Configure the administrative distance of the specified OSPFv3 route type.**
+
+If the routing table contains multiple routes to the same destination, the
+router uses the route with the lowest administrative distance.
+
+The route type is one of the following:
+
+- `intra-area`: Routes to the destinations in an area of the router.
+- `inter-area`: Routes to the destinations in other areas.
+- `external`: Routes to the destinations outside OSPFv3, which other routers
+  redistribute into OSPFv3.
+
+Repeat the command to configure the distance of multiple route types.
+
+The route types without a configured distance use the distance that
+{cfgcmd}`set protocols ospfv3 distance global <1-255>` sets or, when not set,
+the default distance 110.
+````
+
+Example:
+
+```none
+set protocols ospfv3 distance ospfv3 external 150
+```
+
+````{cfgcmd} set protocols ospfv3 log-adjacency-changes [detail]
+
+**Log state changes of the router's OSPFv3 neighbors.**
+
+Without `detail`, the router logs a state change of a neighbor when the neighbor
+reaches the Full state or returns to an earlier state.
+
+With `detail`, the router logs all state changes of a neighbor.
+````
+
+Example:
+
+```none
+set protocols ospfv3 log-adjacency-changes detail
 ```
 
 (ospf-v3-area-configuration)=
 
-#### Area Configuration
+#### Area configuration
 
-```{cfgcmd} set protocols ospfv3 area \<number\> range \<prefix\>
+The commands in this section configure the options of an area. An area without
+a configured area type is a normal area.
 
-This command summarizes intra area paths from specified area into one
-Type-3 Inter-Area Prefix LSA announced to other areas. This command can be
-used only in ABR.
+````{cfgcmd} set protocols ospfv3 area \<number\> area-type stub
+
+**Configure the specified area as a stub area.**
+
+Routers in a stub area do not receive external routes. Instead, ABRs advertise a
+default route into the area, and the routers use it to reach external
+destinations. ABRs still pass the summaries of the networks of other areas into
+the area.
+
+All routers in the area must be configured as stub. A router forms no adjacency
+with a router configured with a different area type for the same area.
+
+Configure only one area type for an area. Otherwise, the commit fails. Do not
+configure the backbone area 0 as a stub area.
+````
+
+Example:
+
+```none
+set protocols ospfv3 area 1 area-type stub
 ```
-```{cfgcmd} set protocols ospfv3 area \<number\> range \<prefix\> not-advertise
 
-This command instead of summarizing intra area paths filter them - i.e.
-intra area paths from this range are not advertised into other areas. This
-command makes sense in ABR only.
+````{cfgcmd} set protocols ospfv3 area \<number\> area-type stub no-summary
+
+**Configure the specified area as a stub area that does not receive the
+summaries of the networks of other areas.**
+
+Routers in the area receive neither external routes nor the summaries of the
+networks of other areas. Instead, ABRs advertise only a default route into the
+area, and the routers use it to reach all destinations outside the area.
+
+Configure this option on the area's ABRs. Other routers in the area
+need only `area-type stub`.
+````
+
+Example:
+
+```none
+set protocols ospfv3 area 1 area-type stub no-summary
+```
+
+````{cfgcmd} set protocols ospfv3 area \<number\> area-type nssa
+
+**Configure the specified area as a {abbr}`NSSA (Not-So-Stubby Area)`.**
+
+Routers in an NSSA do not receive external routes from other areas. ASBRs
+within the NSSA can still advertise external routes into it. An ABR of the NSSA
+that is elected as the translator advertises these external routes to other
+areas.
+
+The ABRs of the NSSA advertise into the NSSA the summaries of the networks of
+other areas. They advertise no default route into the NSSA, unless you configure
+`no-summary` or `default-information-originate` for the area.
+
+All routers in the area must be configured as NSSA. A router forms no adjacency
+with a router configured with a different area type for the same area.
+
+Configure only one area type for an area. Otherwise, the commit fails. Do not
+configure the backbone area 0 as an NSSA.
+````
+
+Example:
+
+```none
+set protocols ospfv3 area 1 area-type nssa
+```
+
+````{cfgcmd} set protocols ospfv3 area \<number\> area-type nssa no-summary
+
+**Configure the specified area as an NSSA that does not receive the summaries of
+the networks of other areas.**
+
+Routers in the area do not receive the summaries of the networks of other
+areas. Instead, ABRs advertise only a default route into the area, and the
+routers use it to reach all destinations outside the area.
+
+Configure this option on the area's ABRs. Other routers in the area
+need only `area-type nssa`.
+````
+
+Example:
+
+```none
+set protocols ospfv3 area 1 area-type nssa no-summary
+```
+
+````{cfgcmd} set protocols ospfv3 area \<number\> area-type nssa default-information-originate
+
+**Originate a default route as a Type-7 LSA into the specified NSSA.**
+
+Routers in the NSSA use the default route to reach destinations outside the
+area.
+
+Configure this option on an NSSA ABR or ASBR:
+
+- NSSA ABR: Originates the default route regardless of whether the routing
+  table contains a default route.
+- NSSA ASBR: Originates the default route only if the routing table contains a
+  default route that OSPFv3 did not learn.
+````
+
+Example:
+
+```none
+set protocols ospfv3 area 1 area-type nssa default-information-originate
+```
+
+````{cfgcmd} set protocols ospfv3 area \<number\> range \<prefix\> [advertise]
+
+**Advertise a single summary for networks that belong to the specified area
+and are within the specified IPv6 prefix.**
+
+An ABR advertises this summary to other areas as an Inter-Area-Prefix LSA
+instead of the summaries of the individual networks.
+
+The `advertise` keyword is optional. The ABR advertises the summary with or
+without it.
+
+Use this command on the area's ABRs.
+````
+
+Example:
+
+```none
+set protocols ospfv3 area 1 range 2001:db8:1::/48
+```
+
+````{cfgcmd} set protocols ospfv3 area \<number\> range \<prefix\> not-advertise
+
+**Do not advertise networks that belong to the specified area and are within
+the specified IPv6 prefix to other areas.**
+
+The ABR advertises neither a summary nor the individual networks.
+
+Use this command on the ABRs of the area to hide networks from other
+areas. Do not combine this command with
+{cfgcmd}`set protocols ospfv3 area <number> range <prefix> advertise`.
+Otherwise, the commit fails.
+````
+
+Example:
+
+```none
+set protocols ospfv3 area 1 range 2001:db8:1::/48 not-advertise
+```
+
+````{cfgcmd} set protocols ospfv3 area \<number\> export-list \<name\>
+
+**Advertise networks from the specified area into other areas only if the IPv6
+access list permits them.**
+
+The name is the name of an IPv6 access list configured with
+`set policy access-list6 <name>`.
+
+Use this command on the area's ABRs.
+````
+
+Example:
+
+```none
+set protocols ospfv3 area 1 export-list ACL-OUT
+```
+
+````{cfgcmd} set protocols ospfv3 area \<number\> import-list \<name\>
+
+**Advertise networks from other areas into the specified area only if the IPv6
+access list permits them.**
+
+The name is the name of an IPv6 access list configured with
+`set policy access-list6 <name>`.
+
+Use this command on the area's ABRs.
+````
+
+Example:
+
+```none
+set protocols ospfv3 area 1 import-list ACL-IN
 ```
 
 (ospf-v3-interface-config)=
 
-#### Interface Configuration
+#### Interface configuration
 
-```{cfgcmd} set protocols ospfv3 interface \<interface\> ipv6 cost \<number\>
+The commands in this section configure the OSPFv3 parameters of an interface.
+They take effect when OSPFv3 runs on the interface, which you enable with
+{cfgcmd}`set protocols ospfv3 interface <interface> area <x.x.x.x | x>`.
 
-This command sets link cost for the specified interface. The cost value is
-set to router-LSA’s metric field and used for SPF calculation. The cost
-range is 1 to 65535.
+````{cfgcmd} set protocols ospfv3 interface \<interface\> bfd
+
+**Enable {abbr}`BFD (Bidirectional Forwarding Detection)` for the neighbors on
+the specified interface.**
+
+The router declares an OSPFv3 neighbor dead as soon as BFD reports that the
+neighbor is down, without waiting for the dead interval to expire.
+````
+
+Example:
+
+```none
+set protocols ospfv3 interface eth0 bfd
 ```
-```{cfgcmd} set protocols ospfv3 interface \<interface\> dead-interval \<number\>
 
-Set number of seconds for router Dead Interval timer value used for Wait
-Timer and Inactivity Timer. This value must be the same for all routers
-attached to a common network. The default value is 40 seconds. The
-interval range is 1 to 65535.
+````{cfgcmd} set protocols ospfv3 interface \<interface\> bfd profile \<name\>
+
+**Use the settings of the specified
+{abbr}`BFD (Bidirectional Forwarding Detection)` profile for the BFD sessions on
+the specified interface.**
+
+Without this command, the sessions use the default parameters.
+````
+
+Example:
+
+```none
+set protocols ospfv3 interface eth0 bfd profile fast
 ```
-```{cfgcmd} set protocols ospfv3 interface \<interface\> hello-interval \<number\>
 
-Set number of seconds for Hello Interval timer value. Setting this value,
-Hello packet will be sent every timer value seconds on the specified
-interface. This value must be the same for all routers attached to a
-common network. The default value is 10 seconds. The interval range is 1
-to 65535.
+````{cfgcmd} set protocols ospfv3 interface \<interface\> cost \<1-65535\>
+
+**Configure the OSPFv3 cost of the specified interface.**
+
+The router uses this cost instead of the cost calculated from the interface
+bandwidth and the reference bandwidth.
+````
+
+Example:
+
+```none
+set protocols ospfv3 interface eth0 cost 10
 ```
-```{cfgcmd} set protocols ospfv3 interface \<interface\> mtu-ignore
 
-This command disables check of the MTU value in the OSPF DBD packets.
-Thus, use of this command allows the OSPF adjacency to reach the FULL
-state even though there is an interface MTU mismatch between two OSPF
-routers.
+````{cfgcmd} set protocols ospfv3 interface \<interface\> dead-interval \<1-65535\>
+
+**Configure the interval in seconds without Hello packets after which the router
+declares a neighbor on the specified interface dead.**
+
+The default is 40. Configure the same interval on other OSPFv3 routers
+connected to the interface. The router drops Hello packets with a different
+interval.
+````
+
+Example:
+
+```none
+set protocols ospfv3 interface eth0 dead-interval 20
 ```
-```{cfgcmd} set protocols ospfv3 interface \<interface\> network \<type\>
 
-This command allows to specify the distribution type for the network
-connected to this interface:
+````{cfgcmd} set protocols ospfv3 interface \<interface\> hello-interval \<1-65535\>
 
-**broadcast** – broadcast IP addresses distribution.
-**point-to-point** – address distribution in point-to-point networks.
+**Configure the interval in seconds between Hello packets that the router
+sends on the specified interface.**
+
+The default is 10. Configure the same interval on other OSPFv3 routers
+connected to the interface. The router drops Hello packets with a different
+interval.
+````
+
+Example:
+
+```none
+set protocols ospfv3 interface eth0 hello-interval 5
 ```
-```{cfgcmd} set protocols ospfv3 interface \<interface\> priority \<number\>
 
-This command sets Router Priority integer value. The router with the
-highest priority will be more eligible to become Designated Router.
-Setting the value to 0, makes the router ineligible to become Designated
-Router. The default value is 1. The interval range is 0 to 255.
+````{cfgcmd} set protocols ospfv3 interface \<interface\> ifmtu \<1-65535\>
+
+**Configure the MTU that OSPFv3 uses on the specified interface.**
+
+Without this command, OSPFv3 uses the interface MTU. The value cannot
+exceed the MTU of the interface. Otherwise, the commit fails.
+
+The router sends its OSPFv3 MTU in Database Description packets. Unless
+{cfgcmd}`set protocols ospfv3 interface <interface> mtu-ignore` is set, the
+router ignores a Database Description packet from a neighbor with a different
+MTU and forms no adjacency with this neighbor.
+
+Changing this value resets the adjacencies on the interface.
+````
+
+Example:
+
+```none
+set protocols ospfv3 interface eth0 ifmtu 1400
 ```
-```{cfgcmd} set protocols ospfv3 interface \<interface\> passive
 
-This command specifies interface as passive. Passive interface advertises
-its address, but does not run the OSPF protocol (adjacencies are not formed
-and hello packets are not generated).
+````{cfgcmd} set protocols ospfv3 interface \<interface\> mtu-ignore
+
+**Disable the MTU mismatch detection on the specified interface.**
+
+Without this command, the router ignores a Database Description packet from a
+neighbor whose OSPFv3 MTU differs from the OSPFv3 MTU of the interface, and
+forms no adjacency with this neighbor.
+````
+
+Example:
+
+```none
+set protocols ospfv3 interface eth0 mtu-ignore
 ```
-```{cfgcmd} set protocols ospfv3 interface \<interface\> retransmit-interval \<number\>
 
-This command sets number of seconds for RxmtInterval timer value. This
-value is used when retransmitting Database Description and Link State
-Request packets if acknowledge was not received. The default value is 5
-seconds. The interval range is 3 to 65535.
+````{cfgcmd} set protocols ospfv3 interface \<interface\> instance-id \<0-255\>
+
+**Configure the OSPFv3 instance ID of the specified interface.**
+
+The router sends the instance ID in the OSPFv3 packets of the interface and
+drops the received packets with a different instance ID. Configure the same
+instance ID on other OSPFv3 routers connected to the interface.
+
+The default is 0.
+````
+
+Example:
+
+```none
+set protocols ospfv3 interface eth0 instance-id 1
 ```
-```{cfgcmd} set protocols ospfv3 interface \<interface\> transmit-delay \<number\>
 
-This command sets number of seconds for InfTransDelay value. It allows to
-set and adjust for each interface the delay interval before starting the
-synchronizing process of the router's database with all neighbors. The
-default value is 1 seconds. The interval range is 3 to 65535.
+````{cfgcmd} set protocols ospfv3 interface \<interface\> network \<broadcast|point-to-point\>
+
+**Configure the type of the network that the specified interface connects to.**
+
+The type determines whether the router and the neighbors on the specified
+interface elect a designated router.
+
+- `broadcast`: The interface connects to multiple routers. The router and the
+  neighbors elect a designated router.
+- `point-to-point`: The interface connects to one other router. The router and
+  the neighbor do not elect a designated router.
+
+Without this command, the type is `point-to-point` for a point-to-point
+interface and `broadcast` for other interfaces, except loopback interfaces.
+````
+
+Example:
+
+```none
+set protocols ospfv3 interface eth1 network point-to-point
+```
+
+````{cfgcmd} set protocols ospfv3 interface \<interface\> passive
+
+**Configure the specified interface as passive.**
+
+A passive interface does not send OSPFv3 Hello packets and ignores OSPFv3
+packets that it receives. The router forms no adjacency with other routers
+through a passive interface. The router still advertises the IPv6 prefixes of
+the interface.
+````
+
+Example:
+
+```none
+set protocols ospfv3 interface eth1 passive
+```
+
+````{cfgcmd} set protocols ospfv3 interface \<interface\> priority \<0-255\>
+
+**Configure the priority for designated router and backup designated router
+election on the specified interface.**
+
+During an initial election, the eligible router with the highest priority
+becomes the designated router, and the next highest becomes the backup
+designated router. When priorities are equal, the router with the highest router
+ID is selected. The router with the priority 0 is not eligible.
+
+If the designated router fails, the existing backup designated router becomes
+the designated router even if another eligible router has a higher priority, and
+a new backup designated router is elected from the remaining eligible routers.
+An existing designated router retains its role even if a router with a higher
+priority joins later.
+
+The default is `1`.
+````
+
+Example:
+
+```none
+set protocols ospfv3 interface eth1 priority 100
+```
+
+````{cfgcmd} set protocols ospfv3 interface \<interface\> retransmit-interval \<1-65535\>
+
+**Configure the interval in seconds after which the router retransmits an LSA
+that a neighbor on the specified interface has not acknowledged.**
+
+The default is 5.
+````
+
+Example:
+
+```none
+set protocols ospfv3 interface eth1 retransmit-interval 10
+```
+
+````{cfgcmd} set protocols ospfv3 interface \<interface\> transmit-delay \<1-65535\>
+
+**Configure the number of seconds that the router adds to the age of each LSA
+that it sends over the specified interface.**
+
+The default is 1.
+````
+
+Example:
+
+```none
+set protocols ospfv3 interface eth1 transmit-delay 2
 ```
 
 (ospf-v3-graceful-restart)=
 
-#### Graceful Restart
+#### Graceful restart
 
-```{cfgcmd} set protocols ospfv3 graceful-restart [grace-period (1-1800)]
+````{cfgcmd} set protocols ospfv3 graceful-restart [grace-period \<5-1800\>]
 
-Configure Graceful Restart {rfc}`3623` restarting support. When enabled,
-the default grace period is 120 seconds.
+**Enable the graceful restart of OSPFv3 on the router.**
 
-To perform a graceful shutdown, the FRR ``graceful-restart prepare ip
-ospf`` EXEC-level command needs to be issued before restarting the
-ospfd daemon.
+Graceful OSPFv3 restart ({rfc}`5187`) lets a router restart its OSPFv3 control
+plane, within the time specified with `grace-period`, without interrupting data
+traffic forwarding. A neighbor maintains its adjacency with the restarting
+router only if it acts as a helper (the helper role is disabled by default),
+accepts the restart, and meets its helper conditions throughout the restart.
+
+- `grace-period <5-1800>`: The maximum time in seconds for the graceful restart.
+  The default is 120.
+````
+
+Example:
+
+```none
+set protocols ospfv3 graceful-restart grace-period 60
 ```
-```{cfgcmd} set protocols ospfv3 graceful-restart helper enable [router-id A.B.C.D]
 
-Configure Graceful Restart {rfc}`3623` helper support. By default, helper support
-is disabled for all neighbours. This config enables/disables helper support
-on this router for all neighbours.
+````{cfgcmd} set protocols ospfv3 graceful-restart helper enable [router-id \<A.B.C.D\>]
 
-To enable/disable helper support for a specific neighbour, the router-id
-(A.B.C.D) has to be specified.
+**Enable the router to keep its adjacency with a neighbor that restarts OSPFv3
+gracefully.**
+
+By default, the router does not keep its adjacencies with neighbors that restart
+gracefully. Without `router-id`, the router does this for all neighbors. With
+`router-id`, the router does this only for the neighbors with the specified
+router IDs.
+
+Repeat the command to specify multiple router IDs.
+````
+
+Example:
+
+```none
+set protocols ospfv3 graceful-restart helper enable router-id 192.0.2.2
 ```
-```{cfgcmd} set protocols ospfv3 graceful-restart helper lsa-check-disable
 
-By default strict-lsa-checking is configured then the helper will abort
-the Graceful Restart when a LSA change occurs which affects the restarting
-router.
+````{cfgcmd} set protocols ospfv3 graceful-restart helper lsa-check-disable
 
-This command disables it.
+**Enable the router to keep its adjacencies with neighbors that restart OSPFv3
+gracefully even when LSAs change.**
+
+Without this command, the router keeps its adjacency with a restarting neighbor
+only until a new or changed LSA that describes the topology of the network or
+external routes is added to the router's database.
+````
+
+Example:
+
+```none
+set protocols ospfv3 graceful-restart helper lsa-check-disable
 ```
-```{cfgcmd} set protocols ospfv3 graceful-restart helper supported-grace-time
 
-Supports as HELPER for configured grace period.
+````{cfgcmd} set protocols ospfv3 graceful-restart helper supported-grace-time \<10-1800\>
+
+**Configure the maximum time in seconds for which the router keeps its adjacency
+with a neighbor that restarts OSPFv3 gracefully.**
+
+When the `grace-period` of the neighbor is longer than the specified time, the
+router keeps its adjacency for the specified time only.
+
+The default is 1800.
+````
+
+Example:
+
+```none
+set protocols ospfv3 graceful-restart helper supported-grace-time 300
 ```
-```{cfgcmd} set protocols ospfv3 graceful-restart helper planned-only
 
-It helps to support as HELPER only for planned restarts.
-By default, it supports both planned and unplanned outages.
+````{cfgcmd} set protocols ospfv3 graceful-restart helper planned-only
+
+**Enable the router to keep its adjacencies with neighbors that restart OSPFv3
+gracefully only when the reason for the restart is a planned restart or
+OSPFv3 software upgrade.**
+
+A restarting neighbor states the reason for the restart in the Grace-LSA.
+Without this command, the router keeps its adjacencies for any reason.
+````
+
+Example:
+
+```none
+set protocols ospfv3 graceful-restart helper planned-only
 ```
 
 (ospf-v3-redistribution-config)=
 
-#### Redistribution Configuration
+#### Route redistribution
 
-```{cfgcmd} set protocols ospfv3 redistribute \<route source\>
+````{cfgcmd} set protocols ospfv3 redistribute \<babel|bgp|connected|isis|kernel|ripng|static\>
 
-This command redistributes routing information from the given route source
-to the OSPFv3 process. There are five modes available for route source:
-bgp, connected, kernel, ripng, static.
+**Redistribute routes from the specified route source into OSPFv3.**
+
+The router advertises redistributed routes to other routers as external
+routes. Without a metric, the router uses the metric 20.
+````
+
+Example:
+
+```none
+set protocols ospfv3 redistribute static
 ```
-```{cfgcmd} set protocols ospf redistribute \<route source\> route-map \<name\>
 
-This command allows to use route map to filter redistributed routes from
-given route source. There are five modes available for route source: bgp,
-connected, kernel, ripng, static.
+````{cfgcmd} set protocols ospfv3 redistribute \<route source\> metric \<0-16777214\>
+
+**Configure the metric of routes redistributed from the specified route
+source.**
+
+The default is 20.
+````
+
+Example:
+
+```none
+set protocols ospfv3 redistribute static metric 50
+```
+
+````{cfgcmd} set protocols ospfv3 redistribute \<route source\> metric-type \<1|2\>
+
+**Configure the OSPF external metric type for routes redistributed from the
+specified route source.**
+
+When multiple routers advertise the same external prefix, the metric type
+determines how OSPFv3 routers use the metric and the shortest-path cost to the
+advertising router to choose the best route. Routes with the metric of type 1
+always take precedence over routes with the metric of type 2. Routes with the
+metric of the same type are compared as follows:
+
+- `1`: Routers compare the sum of the metric and the shortest-path cost.
+- `2`: Routers compare the metric first and use the shortest-path cost only to
+  select between routes with the same metric.
+
+The default is `2`.
+````
+
+Example:
+
+```none
+set protocols ospfv3 redistribute static metric-type 1
+```
+
+````{cfgcmd} set protocols ospfv3 redistribute \<route source\> route-map \<name\>
+
+**Apply a route map to routes redistributed from the specified route
+source.**
+
+The router redistributes only routes that the route map permits. The route
+map can also set the metric, the metric type, and the tag of redistributed
+routes. The route map must exist. Otherwise, the commit fails.
+````
+
+Example:
+
+```none
+set protocols ospfv3 redistribute static route-map STATIC-TO-OSPFV3
 ```
 
 (ospf-v3-op-cmd)=
