@@ -1839,8 +1839,9 @@ set protocols ospfv3 interface eth1 transmit-delay 2
 
 Graceful OSPFv3 restart ({rfc}`5187`) lets a router restart its OSPFv3 control
 plane, within the time specified with `grace-period`, without interrupting data
-traffic forwarding or dropping adjacencies with neighbors that have the helper
-role enabled (the helper role is disabled by default).
+traffic forwarding. A neighbor maintains its adjacency with the restarting
+router only if it acts as a helper (the helper role is disabled by default),
+accepts the restart, and meets its helper conditions throughout the restart.
 
 - `grace-period <5-1800>`: The maximum time in seconds for the graceful restart.
   The default is 120.
