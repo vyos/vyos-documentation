@@ -1511,10 +1511,15 @@ set protocols ospfv3 area 1 area-type nssa no-summary
 
 **Originate a default route as a Type-7 LSA into the specified NSSA.**
 
-NSSA ABRs originate the default route. Routers in the NSSA use it
-to reach destinations outside the area.
+Routers in the NSSA use the default route to reach destinations outside the
+area.
 
-Configure this option on NSSA ABRs.
+Configure this option on an NSSA ABR or ASBR:
+
+- NSSA ABR: Originates the default route regardless of whether the routing
+  table contains a default route.
+- NSSA ASBR: Originates the default route only if the routing table contains a
+  default route that OSPFv3 did not learn.
 ````
 
 Example:
@@ -1773,14 +1778,19 @@ set protocols ospfv3 interface eth1 passive
 
 ````{cfgcmd} set protocols ospfv3 interface \<interface\> priority \<0-255\>
 
-**Configure the priority of the router in the election of the designated router
-on the specified interface.**
+**Configure the priority for designated router and backup designated router
+election on the specified interface.**
 
-When the designated router is elected, the router with the highest priority
-becomes the designated router. When the priorities are equal, the router with
-the highest router ID becomes the designated router. An existing designated
-router retains its role even if a router with a higher priority joins later.
-The router with the priority 0 does not take part in the election.
+During an initial election, the eligible router with the highest priority
+becomes the designated router, and the next highest becomes the backup
+designated router. When priorities are equal, the router with the highest router
+ID is selected. The router with the priority 0 is not eligible.
+
+If the designated router fails, the existing backup designated router becomes
+the designated router even if another eligible router has a higher priority, and
+a new backup designated router is elected from the remaining eligible routers.
+An existing designated router retains its role even if a router with a higher
+priority joins later.
 
 The default is `1`.
 ````
@@ -1829,7 +1839,8 @@ set protocols ospfv3 interface eth1 transmit-delay 2
 
 Graceful OSPFv3 restart ({rfc}`5187`) lets a router restart its OSPFv3 control
 plane, within the time specified with `grace-period`, without interrupting data
-traffic forwarding or dropping neighbor adjacencies.
+traffic forwarding or dropping adjacencies with neighbors that have the helper
+role enabled (the helper role is disabled by default).
 
 - `grace-period <5-1800>`: The maximum time in seconds for the graceful restart.
   The default is 120.
