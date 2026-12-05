@@ -21,6 +21,12 @@ inner packets to the kernel, and encapsulates the return traffic.
 VyOS provides this tunnel handler: the `aws-gwlbtun` service, which runs
 `/usr/sbin/gwlbtun` as the `aws-gwlbtun.service` systemd unit.
 
+```{note}
+The tunnel handler is shipped in the separate `vyos-1x-aws` package. On an
+image built without that package the `set service aws glb` node does not
+exist.
+```
+
 The configuration in this section controls the tunnel handler itself. The
 interfaces that `gwlbtun` creates can be referenced from the normal VyOS
 configuration (for example, in firewall or routing rules) once they exist.
@@ -49,9 +55,10 @@ output.**
 
 ```{cfgcmd} set service aws glb status format \<simple|full\>
 
-**Select the format of the status output.** The default is not set by
-VyOS; when the option is absent, no format argument is passed to
-`gwlbtun`.
+**Select the format of the status output.**
+
+The option is accepted by the CLI, but the current systemd override does
+not pass it to `gwlbtun`, so it has no effect yet.
 ```
 
 ```{cfgcmd} set service aws glb threads tunnel \<1-256\>
@@ -63,8 +70,8 @@ VyOS; when the option is absent, no format argument is passed to
 
 **Pin the tunnel worker threads to a range of CPU cores.**
 
-The value is a core ID range, for example `2-5`, using `-` as the
-delimiter. The allowed core IDs are `0-255`.
+The value is a core ID or a core ID range, for example `3` or `2-5`, using
+`-` as the delimiter. The allowed core IDs are `0-255`.
 ```
 
 ```{cfgcmd} set service aws glb threads udp \<1-256\>
@@ -101,7 +108,7 @@ tunnel handler tuned for a 4-core instance:
 set service aws glb threads tunnel 2
 set service aws glb threads tunnel-affinity 1-2
 set service aws glb threads udp 1
-set service aws glb threads udp-affinity 3-3
+set service aws glb threads udp-affinity 3
 set service aws glb status port 9999
 set service aws glb status format full
 ```
