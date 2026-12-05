@@ -1477,7 +1477,7 @@ To verify redistributed AS-external LSAs in the OSPFv3 database, use:
 show ipv6 ospfv3 database as-external
 ```
 
-To view the learned OSPFv3 routes on either router, run:
+To verify learned OSPFv3 routes on either router, use:
 
 ```none
 show ipv6 ospfv3 route
