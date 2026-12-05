@@ -1489,10 +1489,10 @@ The following example configures OSPFv3 between two routers over a WireGuard
 tunnel. The `allowed-ips ::/0` setting permits all IPv6 traffic over the
 tunnel, including OSPFv3 packets.
 
-By default, OSPFv3 calculates interface cost based on interface speed. Since
-WireGuard interfaces do not report their speed, OSPFv3 defaults to
-10000 Mbit/s. For this reason, the example sets a fixed cost on the WireGuard
-interface.
+By default, OSPFv3 calculates interface cost based on interface speed. Because
+WireGuard interfaces do not report a speed, OSPFv3 assumes an interface
+bandwidth of 10000 Mbit/s. The example sets a fixed cost to keep the metric
+predictable and independent of this assumed bandwidth.
 
 Node 1:
 
@@ -1504,9 +1504,9 @@ set interfaces wireguard wg01 peer ospf02 port 12345
 set interfaces wireguard wg01 peer ospf02 public-key ie3...=
 set interfaces wireguard wg01 port 12345
 set protocols ospfv3 parameters router-id 192.0.2.1
-set protocols ospfv3 interface wg01 area 0
+set protocols ospfv3 interface wg01 area 0.0.0.0
 set protocols ospfv3 interface wg01 cost 10
-set protocols ospfv3 interface lo area 0
+set protocols ospfv3 interface lo area 0.0.0.0
 ```
 
 Node 2:
@@ -1519,9 +1519,9 @@ set interfaces wireguard wg01 peer ospf01 port 12345
 set interfaces wireguard wg01 peer ospf01 public-key NHI...=
 set interfaces wireguard wg01 port 12345
 set protocols ospfv3 parameters router-id 192.0.2.2
-set protocols ospfv3 interface wg01 area 0
+set protocols ospfv3 interface wg01 area 0.0.0.0
 set protocols ospfv3 interface wg01 cost 10
-set protocols ospfv3 interface lo area 0
+set protocols ospfv3 interface lo area 0.0.0.0
 ```
 
 To check that the routers became neighbors, use:
