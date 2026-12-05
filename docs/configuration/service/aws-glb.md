@@ -37,9 +37,10 @@ configuration (for example, in firewall or routing rules) once they exist.
 
 **Run a script when a tunnel interface is created.**
 
-The script is executed with the interface name as an argument, which makes
-it possible to apply per-interface configuration as soon as the tunnel
-comes up.
+The path must point to an existing executable file, otherwise the commit
+fails. VyOS passes the path to `gwlbtun` with `-c`, and `gwlbtun` invokes
+the script when a tunnel interface is created; the arguments it receives are
+defined by `gwlbtun`, not by VyOS.
 ```
 
 ```{cfgcmd} set service aws glb script on-destroy \<path\>
@@ -81,7 +82,10 @@ The value is a core ID or a core ID range, for example `3` or `2-5`, using
 
 ```{cfgcmd} set service aws glb threads udp-affinity \<idN-idM\>
 
-**Pin the UDP receiver threads to a range of CPU cores.**
+**Pin the UDP receiver threads to a core ID or a range of CPU cores.**
+
+The value follows the same rules as `threads tunnel-affinity`: a single ID
+such as `3`, or a range such as `2-5`.
 ```
 
 ## Configuration mapping
@@ -110,8 +114,20 @@ set service aws glb threads tunnel-affinity 1-2
 set service aws glb threads udp 1
 set service aws glb threads udp-affinity 3
 set service aws glb status port 9999
-set service aws glb status format full
 ```
+
+## Debugging
+
+The tunnel handler runs as the `aws-gwlbtun.service` systemd unit, so its
+state and log can be inspected from the shell:
+
+```none
+systemctl status aws-gwlbtun.service
+journalctl -u aws-gwlbtun.service
+```
+
+When `status port` is configured, `gwlbtun` also serves its own statistics on
+that port.
 
 ## Known limitations
 
