@@ -140,8 +140,10 @@ The default value is `static`.
 
 - `static`: Immediately answer any Neighbor Solicitation message that
   matches the prefix.
-- `auto`: Answer only if `/proc/net/ipv6_route` contains a matching route,
-  i.e. the proxy answers for addresses this router can actually reach.
+- `auto`: The rule is written as `auto`, which asks `ndppd` to check for a
+  matching route in `/proc/net/ipv6_route` before it answers (the wording
+  follows the CLI help text; see the `ndppd` documentation for the exact
+  behaviour).
 - `interface`: Forward the Neighbor Solicitation message through the
   specified interface instead of answering directly.
 ```
