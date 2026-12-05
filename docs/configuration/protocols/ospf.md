@@ -1444,74 +1444,88 @@ This command displays external information redistributed into OSPFv3
 
 (ospf-v3-config-example)=
 
-#### Configuration Example
+### Examples
 
-A typical configuration using 2 nodes.
+#### Example 1: OSPFv3 with connected route redistribution
 
-**Node 1:**
+The following example configures OSPFv3 between two routers connected via
+`eth1`. The `eth1` interface of each router belongs to the backbone area
+`0.0.0.0`. Each router redistributes directly connected IPv6 prefixes (such as
+the subnet on `eth2`) into OSPFv3 as AS-external routes.
+
+Node 1:
 
 ```none
+set interfaces ethernet eth2 address 2001:db8:1::1/64
 set protocols ospfv3 interface eth1 area 0.0.0.0
-set protocols ospfv3 area 0.0.0.0 range 2001:db8:1::/64
-set protocols ospfv3 parameters router-id 192.168.1.1
+set protocols ospfv3 parameters router-id 192.0.2.1
 set protocols ospfv3 redistribute connected
 ```
 
-**Node 2:**
+Node 2:
 
 ```none
+set interfaces ethernet eth2 address 2001:db8:2::1/64
 set protocols ospfv3 interface eth1 area 0.0.0.0
-set protocols ospfv3 area 0.0.0.0 range 2001:db8:2::/64
-set protocols ospfv3 parameters router-id 192.168.2.1
+set protocols ospfv3 parameters router-id 192.0.2.2
 set protocols ospfv3 redistribute connected
 ```
 
-**To see the redistributed routes:**
+To verify redistributed AS-external LSAs in the OSPFv3 database, use:
 
 ```none
-show ipv6 ospfv3 redistribute
+show ipv6 ospfv3 database as-external
 ```
 
-Cost calculation for WireGuard interfaces is unreliable as ospfv3 uses the
-link speed to calculate the link cost. You might therefore want to set the
-link cost to a fixed value on WireGuard tunnels.
-
-Example configuration for WireGuard interfaces:
-
-**Node 1**
+To view the learned OSPFv3 routes on either router, run:
 
 ```none
-set interfaces wireguard wg01 peer ospf02 allowed-ips '::/0'
-set interfaces wireguard wg01 peer ospf02 endpoint '10.1.1.101:12345'
-set interfaces wireguard wg01 peer ospf02 pubkey 'ie3...='
-set interfaces wireguard wg01 port '12345'
-set protocols ospfv3 parameters router-id 192.168.1.1
-set protocols ospfv3 interface 'wg01' area 0.0.0.0
-set protocols ospfv3 interface 'wg01' cost 10
-set protocols ospfv3 interface 'lo' area 0.0.0.0
+show ipv6 ospfv3 route
 ```
 
-**Node 2**
+#### Example 2: OSPFv3 over WireGuard
+
+The following example configures OSPFv3 between two routers over a WireGuard
+tunnel. The `allowed-ips ::/0` setting permits all IPv6 traffic over the
+tunnel, including OSPFv3 packets.
+
+By default, OSPFv3 calculates interface cost based on interface speed. Since
+WireGuard interfaces do not report their speed, OSPFv3 defaults to
+10000 Mbit/s. For this reason, the example sets a fixed cost on the WireGuard
+interface.
+
+Node 1:
 
 ```none
-set interfaces wireguard wg01 peer ospf01 allowed-ips '::/0'
-set interfaces wireguard wg01 peer ospf01 endpoint '10.1.1.100:12345'
-set interfaces wireguard wg01 peer ospf01 pubkey 'NHI...='
-set interfaces wireguard wg01 port '12345'
-set protocols ospfv3 parameters router-id 192.168.1.2
-set protocols ospfv3 interface 'wg01' area 0.0.0.0
-set protocols ospfv3 interface 'wg01' cost 10
-set protocols ospfv3 interface 'lo' area 0.0.0.0
+set interfaces wireguard wg01 private-key '<node1-private-key>'
+set interfaces wireguard wg01 peer ospf02 allowed-ips ::/0
+set interfaces wireguard wg01 peer ospf02 address 10.1.1.101
+set interfaces wireguard wg01 peer ospf02 port 12345
+set interfaces wireguard wg01 peer ospf02 public-key ie3...=
+set interfaces wireguard wg01 port 12345
+set protocols ospfv3 parameters router-id 192.0.2.1
+set protocols ospfv3 interface wg01 area 0
+set protocols ospfv3 interface wg01 cost 10
+set protocols ospfv3 interface lo area 0
 ```
 
-**Status**
+Node 2:
 
 ```none
-vyos@ospf01:~$ sh ipv6 ospfv3 neighbor
-Neighbor ID     Pri    DeadTime    State/IfState         Duration I/F[State]
-192.168.0.2       1    00:00:37     Full/PointToPoint    00:18:03 wg01[PointToPoint]
+set interfaces wireguard wg01 private-key '<node2-private-key>'
+set interfaces wireguard wg01 peer ospf01 allowed-ips ::/0
+set interfaces wireguard wg01 peer ospf01 address 10.1.1.100
+set interfaces wireguard wg01 peer ospf01 port 12345
+set interfaces wireguard wg01 peer ospf01 public-key NHI...=
+set interfaces wireguard wg01 port 12345
+set protocols ospfv3 parameters router-id 192.0.2.2
+set protocols ospfv3 interface wg01 area 0
+set protocols ospfv3 interface wg01 cost 10
+set protocols ospfv3 interface lo area 0
+```
 
-vyos@ospf02# run sh ipv6 ospfv3 neighbor
-Neighbor ID     Pri    DeadTime    State/IfState         Duration I/F[State]
-192.168.0.1       1    00:00:39     Full/PointToPoint    00:19:44 wg01[PointToPoint]
+To check that the routers became neighbors, use:
+
+```none
+show ipv6 ospfv3 neighbor
 ```
