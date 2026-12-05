@@ -134,9 +134,13 @@ set protocols ripng route 2001:db8:2::/64
 
 ```{cfgcmd} set protocols ripng route-map \<name\>
 
-**Apply a route-map to the RIPng process.**
+**Apply a route-map to RIPng routes before they are installed into the
+kernel routing table.**
 
-The route-map must already exist under `set policy route-map`.
+The route-map filters which RIPng-learned routes zebra installs. It does
+not affect which routes RIPng advertises or receives (use
+`distribute-list` for that). The route-map must already exist under
+`set policy route-map`, otherwise the commit fails.
 ```
 
 Example:
@@ -356,6 +360,45 @@ routing table.
 The output includes the update, timeout and garbage-collection timers, the
 configured distribute-lists and the neighbors that RIPng has learned from.
 ```
+
+```{opcmd} show ipv6 route ripng
+
+**Show only the IPv6 routes that RIPng installed in the routing table.**
+```
+
+## Debugging
+
+```{opcmd} restart ripng
+
+**Restart the RIPng routing daemon (`ripngd`).**
+```
+
+```{opcmd} show log protocol ripng
+
+**Show the RIPng daemon log for the current boot.**
+```
+
+```{opcmd} monitor log protocol ripng
+
+**Follow the RIPng daemon log in real time.**
+```
+
+```{opcmd} monitor protocol ripng
+
+**Access the FRR debugging options for RIPng.**
+
+The children of this command enable or disable individual debugging
+categories. For example, `monitor protocol ripng disable all` turns all
+RIPng debugging off.
+```
+
+## Known issues
+
+- The access-list and prefix-list names used in the global
+  `distribute-list access-list|prefix-list in|out` options are verified at
+  commit time: the commit fails if the referenced object does not exist.
+  Names used under `distribute-list interface <interface>` are not
+  verified, so a typo there is accepted silently.
 
 ## Example
 
