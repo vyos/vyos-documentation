@@ -21,15 +21,16 @@ VyOS support for active network measurements:
 - {abbr}`TWAMP (Two-Way Active Measurement Protocol)`, described in
   [RFC 5357](https://datatracker.ietf.org/doc/html/rfc5357), measures
   round-trip delay. It is derived from OWAMP and requires less clock
-  synchronisation between the endpoints.
+  synchronization between the endpoints.
 
 VyOS can act as an OWAMP or TWAMP server that accepts measurement sessions,
 and it can also run a measurement itself as a client.
 
 ## Server configuration
 
-A server is enabled by configuring its port. Both servers are disabled by
-default.
+A server is enabled by creating its node, for example
+`set service sla twamp-server`. If no port is set, the IANA default port is
+used. Both servers are disabled by default.
 
 ```{cfgcmd} set service sla owamp-server port \<1-65535\>
 
