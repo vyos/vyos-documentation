@@ -21,6 +21,7 @@ monitoring
 ntp
 pppoe-server
 router-advert
+sla
 snmp
 ssh
 stunnel
