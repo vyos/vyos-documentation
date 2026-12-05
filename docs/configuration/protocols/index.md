@@ -13,6 +13,7 @@ igmp-proxy
 isis
 mpls
 multicast
+nhrp
 segment-routing
 traffic-engineering
 openfabric
