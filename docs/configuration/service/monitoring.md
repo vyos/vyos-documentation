@@ -6,8 +6,10 @@ myst:
       Telegraf collector agent and through standalone Prometheus
       exporters. Telegraf writes the collected data to Azure Data
       Explorer, a Prometheus client endpoint, Splunk, or InfluxDB, and
-      forwards the VyOS system log to Loki.
-    keywords: monitoring, telegraf, prometheus, node exporter, frr exporter
+      forwards the VyOS system log to Loki. The Zabbix agent 2 can also be
+      run to report host metrics to a Zabbix server.
+    keywords: monitoring, telegraf, prometheus, node exporter, frr exporter,
+      zabbix, zabbix agent
 ---
 
 (monitoring)=
@@ -15,8 +17,9 @@ myst:
 # Monitoring
 
 VyOS supports exporting metrics to external monitoring systems through
-the [Telegraf][telegraf] collector agent and through standalone
-Prometheus exporters. Telegraf can also forward system logs to Loki,
+the [Telegraf][telegraf] collector agent, through standalone
+Prometheus exporters, and through the Zabbix agent 2. Telegraf can also
+forward system logs to Loki,
 Grafana Labs' log aggregation system.
 
 ## Telegraf
@@ -569,6 +572,192 @@ Example:
 
 ```none
 set service monitoring telegraf loki metric-name-label syslog
+```
+
+## Zabbix agent
+
+VyOS can run the Zabbix agent 2 (`zabbix-agent2`) to report host metrics to a
+Zabbix server. At least one `server` must be configured; without one the
+commit fails with `Server is required!`.
+
+```{cfgcmd} set service monitoring zabbix-agent server \<ipv4|ipv6|hostname\>
+
+**Add a Zabbix server or proxy that performs passive checks.**
+
+This option is mandatory and can be repeated. The addresses listed here are
+also the only peers allowed to query the agent, so a missing entry makes the
+agent refuse the connection.
+
+IPv4 and IPv6 addresses as well as hostnames are accepted.
+```
+
+Example:
+
+```none
+set service monitoring zabbix-agent server 192.0.2.10
+```
+
+```{cfgcmd} set service monitoring zabbix-agent server-active \<ipv4|ipv6|hostname\>
+
+**Add a Zabbix server or proxy for active checks.**
+
+In active mode the agent connects to the server itself and requests the list
+of items to monitor, which is required when the agent is not reachable from
+the server. The command can be repeated.
+```
+
+Example:
+
+```none
+set service monitoring zabbix-agent server-active zabbix.example.com
+```
+
+```{cfgcmd} set service monitoring zabbix-agent server-active \<ipv4|ipv6|hostname\> port \<1-65535\>
+
+**Configure the port of the active check server.**
+
+If it is not set, the Zabbix default port 10051 is used.
+```
+
+```{cfgcmd} set service monitoring zabbix-agent listen-address \<ipv4|ipv6\>
+
+**Bind the agent listening socket to the specified address.**
+
+The command can be repeated to listen on several addresses. The default
+value is `0.0.0.0`.
+```
+
+```{cfgcmd} set service monitoring zabbix-agent port \<1-65535\>
+
+**Configure the agent listening port.**
+
+The default value is 10050.
+```
+
+```{cfgcmd} set service monitoring zabbix-agent vrf \<name\>
+
+**Run the agent inside the specified VRF.**
+
+In a VRF, the agent reaches the Zabbix server through that routing table,
+which is required when the management network is not in the default VRF.
+```
+
+```{cfgcmd} set service monitoring zabbix-agent host-name \<hostname\>
+
+**Configure the hostname the agent reports to the server.**
+
+The value must match the host name configured in Zabbix. If it is not
+configured, the agent falls back to the system host name.
+```
+
+```{cfgcmd} set service monitoring zabbix-agent timeout \<1-30\>
+
+**Configure the item processing timeout, in seconds.**
+
+The default value is 3 seconds.
+```
+
+### Buffers
+
+```{cfgcmd} set service monitoring zabbix-agent limits buffer-flush-interval \<1-3600\>
+
+**Configure how long values may stay in the memory buffer, in seconds.**
+
+The default value is 5 seconds.
+```
+
+```{cfgcmd} set service monitoring zabbix-agent limits buffer-size \<2-65535\>
+
+**Configure the maximum number of values kept in the memory buffer.**
+
+The default value is 100.
+```
+
+### Logging
+
+```{cfgcmd} set service monitoring zabbix-agent log debug-level \<basic|critical|error|warning|debug|extended-debug\>
+
+**Configure the log verbosity.**
+
+The default value is `warning`.
+```
+
+```{cfgcmd} set service monitoring zabbix-agent log size \<0-1024\>
+
+**Configure the maximum log file size in megabytes.**
+
+The agent logs to `/var/log/zabbix/zabbix_agent2.log`. When the file reaches
+this size, it is rotated. The default value is 0, which disables automatic
+log rotation.
+```
+
+```{cfgcmd} set service monitoring zabbix-agent log remote-commands
+
+**Log executed shell commands as warnings.**
+```
+
+### Pre-shared key authentication
+
+```{cfgcmd} set service monitoring zabbix-agent authentication mode pre-shared-secret
+
+**Enable pre-shared key authentication for the agent.**
+```
+
+```{cfgcmd} set service monitoring zabbix-agent authentication psk id \<text\>
+
+**Configure the PSK identity.**
+
+The identity is mandatory when `authentication mode pre-shared-secret` is
+set.
+```
+
+```{cfgcmd} set service monitoring zabbix-agent authentication psk secret \<key\>
+
+**Configure the pre-shared key.**
+
+The key must be at least 16 bytes long, that is, at least 32 hexadecimal
+characters, and is mandatory in `pre-shared-secret` mode.
+
+The secret is written to `/run/zabbix/zabbix-agent2.psk` and is referenced
+from the agent configuration file, not stored in it. Generate the key from a
+random source, for example `openssl rand -hex 32`, and use the same key on
+the server.
+
+In this mode the generated configuration sets `TLSConnect=psk` and
+`TLSAccept=psk`, so the agent only accepts connections protected with the
+pre-shared key and rejects unencrypted ones.
+```
+
+### Additional configuration files
+
+```{cfgcmd} set service monitoring zabbix-agent directory \<path\>
+
+**Include the configuration files from the specified directory.**
+
+Every file in the directory whose name ends in `.conf` is included in the
+generated agent configuration, which allows using agent options that VyOS
+does not expose in the CLI. A trailing slash is ignored.
+```
+
+### Generated files
+
+The agent configuration is generated in `/run/zabbix/zabbix-agent2.conf`
+and the service is started as `zabbix-agent2.service`.
+
+### Example
+
+Report metrics to a Zabbix server at `192.0.2.10`, connect to
+`zabbix.example.com` for active checks, and authenticate the connection with
+a pre-shared key:
+
+```none
+set service monitoring zabbix-agent server 192.0.2.10
+set service monitoring zabbix-agent server-active zabbix.example.com
+set service monitoring zabbix-agent host-name ROUTER-01
+set service monitoring zabbix-agent authentication mode pre-shared-secret
+set service monitoring zabbix-agent authentication psk id ROUTER-01
+set service monitoring zabbix-agent authentication psk secret 0123456789abcdef0123456789abcdef
+set service monitoring zabbix-agent log debug-level error
 ```
 
 (prometheus-exporters)=
