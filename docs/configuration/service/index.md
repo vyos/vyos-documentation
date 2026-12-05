@@ -18,6 +18,7 @@ ipoe-server
 lldp
 mdns
 monitoring
+ndp-proxy
 ntp
 pppoe-server
 router-advert
