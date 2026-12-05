@@ -17,8 +17,9 @@ myst:
 # Monitoring
 
 VyOS supports exporting metrics to external monitoring systems through
-the [Telegraf][telegraf] collector agent standalone
-Prometheus exporters, and it can run the Zabbix agent 2. Telegraf can also forward system logs to Loki,
+the [Telegraf][telegraf] collector agent, through standalone
+Prometheus exporters, and through the Zabbix agent 2. Telegraf can also
+forward system logs to Loki,
 Grafana Labs' log aggregation system.
 
 ## Telegraf
@@ -576,8 +577,8 @@ set service monitoring telegraf loki metric-name-label syslog
 ## Zabbix agent
 
 VyOS can run the Zabbix agent 2 (`zabbix-agent2`) to report host metrics to a
-Zabbix server. The agent is disabled until it has at least one server
-configured.
+Zabbix server. At least one `server` must be configured; without one the
+commit fails with `Server is required!`.
 
 ```{cfgcmd} set service monitoring zabbix-agent server \<ipv4|ipv6|hostname\>
 
@@ -611,11 +612,19 @@ Example:
 set service monitoring zabbix-agent server-active zabbix.example.com
 ```
 
-```{cfgcmd} set service monitoring zabbix-agent listen-address \<address\>
+```{cfgcmd} set service monitoring zabbix-agent server-active \<ipv4|ipv6|hostname\> port \<1-65535\>
+
+**Configure the port of the active check server.**
+
+If it is not set, the Zabbix default port 10051 is used.
+```
+
+```{cfgcmd} set service monitoring zabbix-agent listen-address \<ipv4|ipv6\>
 
 **Bind the agent listening socket to the specified address.**
 
-The default value is `0.0.0.0`.
+The command can be repeated to listen on several addresses. The default
+value is `0.0.0.0`.
 ```
 
 ```{cfgcmd} set service monitoring zabbix-agent port \<1-65535\>
@@ -667,10 +676,11 @@ The default value is `warning`.
 
 ```{cfgcmd} set service monitoring zabbix-agent log size \<0-1024\>
 
-**Configure the log file size in megabytes.**
+**Configure the maximum log file size in megabytes.**
 
-The default value is 0, which disables the log file; the agent then logs to
-the system journal.
+The agent logs to `/var/log/zabbix/zabbix-agent2.log`. When the file reaches
+this size, it is rotated. The default value is 0, which disables automatic
+log rotation.
 ```
 
 ```{cfgcmd} set service monitoring zabbix-agent log remote-commands
@@ -700,8 +710,8 @@ set.
 The key must be at least 16 bytes long, that is, at least 32 hexadecimal
 characters, and is mandatory in `pre-shared-secret` mode.
 
-The secret is written to `/run/zabbix/zabbix-agent2.psk` with restricted
-permissions and is never part of the agent configuration file.
+The secret is written to `/run/zabbix/zabbix-agent2.psk` and is referenced
+from the agent configuration file, not stored in it.
 ```
 
 ### Additional configuration files
@@ -710,9 +720,9 @@ permissions and is never part of the agent configuration file.
 
 **Include the configuration files from the specified directory.**
 
-Every file in the directory is included in the generated agent
-configuration, which allows using agent options that VyOS does not expose in
-the CLI. A trailing slash is ignored.
+Every file in the directory whose name ends in `.conf` is included in the
+generated agent configuration, which allows using agent options that VyOS
+does not expose in the CLI. A trailing slash is ignored.
 ```
 
 ### Generated files
