@@ -634,6 +634,14 @@ value is `0.0.0.0`.
 The default value is 10050.
 ```
 
+```{cfgcmd} set service monitoring zabbix-agent vrf \<name\>
+
+**Run the agent inside the specified VRF.**
+
+In a VRF, the agent reaches the Zabbix server through that routing table,
+which is required when the management network is not in the default VRF.
+```
+
 ```{cfgcmd} set service monitoring zabbix-agent host-name \<hostname\>
 
 **Configure the hostname the agent reports to the server.**
@@ -678,7 +686,7 @@ The default value is `warning`.
 
 **Configure the maximum log file size in megabytes.**
 
-The agent logs to `/var/log/zabbix/zabbix-agent2.log`. When the file reaches
+The agent logs to `/var/log/zabbix/zabbix_agent2.log`. When the file reaches
 this size, it is rotated. The default value is 0, which disables automatic
 log rotation.
 ```
@@ -712,6 +720,10 @@ characters, and is mandatory in `pre-shared-secret` mode.
 
 The secret is written to `/run/zabbix/zabbix-agent2.psk` and is referenced
 from the agent configuration file, not stored in it.
+
+In this mode the agent writes `TLSConnect=psk` and `TLSAccept=psk`, so it
+only accepts connections protected with the pre-shared key and rejects
+unencrypted ones.
 ```
 
 ### Additional configuration files
