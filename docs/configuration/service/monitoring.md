@@ -719,11 +719,13 @@ The key must be at least 16 bytes long, that is, at least 32 hexadecimal
 characters, and is mandatory in `pre-shared-secret` mode.
 
 The secret is written to `/run/zabbix/zabbix-agent2.psk` and is referenced
-from the agent configuration file, not stored in it.
+from the agent configuration file, not stored in it. Generate the key from a
+random source, for example `openssl rand -hex 32`, and use the same key on
+the server.
 
-In this mode the agent writes `TLSConnect=psk` and `TLSAccept=psk`, so it
-only accepts connections protected with the pre-shared key and rejects
-unencrypted ones.
+In this mode the generated configuration sets `TLSConnect=psk` and
+`TLSAccept=psk`, so the agent only accepts connections protected with the
+pre-shared key and rejects unencrypted ones.
 ```
 
 ### Additional configuration files
@@ -744,8 +746,9 @@ and the service is started as `zabbix-agent2.service`.
 
 ### Example
 
-Report metrics to a Zabbix server at `192.0.2.10`, allow active checks from
-`zabbix.example.com`, and authenticate the connection with a pre-shared key:
+Report metrics to a Zabbix server at `192.0.2.10`, connect to
+`zabbix.example.com` for active checks, and authenticate the connection with
+a pre-shared key:
 
 ```none
 set service monitoring zabbix-agent server 192.0.2.10
