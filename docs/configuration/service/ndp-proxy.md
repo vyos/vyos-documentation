@@ -146,13 +146,13 @@ The default value is `static`.
   specified interface instead of answering directly.
 ```
 
-```{cfgcmd} set service ndp-proxy interface \<interface\> prefix \<prefix\> mode interface interface \<interface\>
+```{cfgcmd} set service ndp-proxy interface \<interface\> prefix \<prefix\> interface \<interface\>
 
 **Specify the egress interface used in `interface` mode.**
 
-The interface is mandatory in `interface` mode and is ignored in the other
-modes: a commit fails if it is configured for a rule in `static` or `auto`
-mode.
+The interface is mandatory in `interface` mode and must exist. In `static`
+and `auto` mode it is not allowed: a commit fails if it is configured for
+such a rule.
 ```
 
 Example:
