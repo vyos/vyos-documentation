@@ -203,12 +203,15 @@ Specify the name of the OpenSSH key-pair that acts as certificate authority
 and will be used to verify user certificates.
 
 You can use it by adding the OpenSSH key-pair under the PKI subsystem.
+The CA public key type can be ``ssh-rsa``, ``ecdsa-sha2-nistp256``,
+``ecdsa-sha2-nistp384``, ``ecdsa-sha2-nistp521`` or ``ssh-ed25519``. It
+must match the first field of the CA's ``.pub`` file.
 
 Example:
 
 :::{code-block} none
 # Generate key-pair acting as CA
-$ ssh-keygen -f vyos-ssh-ca.key
+$ ssh-keygen -t ed25519 -f vyos-ssh-ca.key
 
 # Generate key for user: vyos_testca
 $ ssh-keygen -f vyos_testca  -C "vyos_tesca@vyos.net"
@@ -218,8 +221,8 @@ $ ssh-keygen -f vyos_testca  -C "vyos_tesca@vyos.net"
 $ ssh-keygen -s vyos-ssh-ca.key -I vyos_testca@vyos.net -n vyos,vyos_testca -V +2w vyos_testca.pub
 
 $ set system login user vyos_testca
-$ set pki openssh test_ca public key AAAAB3N.....
-$ set pki openssh test_ca public type ssh-rsa
+$ set pki openssh test_ca public key AAAAC3N.....
+$ set pki openssh test_ca public type ssh-ed25519
 $ set service ssh trusted-user-ca test_ca
 :::
 You can now log into the system using: ``ssh -i vyos_testca vyos_testca@vyos.test.com``
