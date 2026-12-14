@@ -506,7 +506,7 @@ Available values are:
   `aes192ccm96`, `aes256ccm96`, `aes128ccm128`, `aes192ccm128`, `aes256ccm128`
 - AES-GCM: `aes128gcm64`, `aes192gcm64`, `aes256gcm64`, `aes128gcm96`,
   `aes192gcm96`, `aes256gcm96`, `aes128gcm128`, `aes192gcm128`, `aes256gcm128`
-- AES-GMAC: `aes128gmac`, `aes192gmac`, `aes256gmac`
+- AES-GMAC (null encryption, integrity only): `aes128gmac`, `aes192gmac`, `aes256gmac`
 - Camellia-CBC: `camellia128`, `camellia192`, `camellia256`
 - Camellia-CTR: `camellia128ctr`, `camellia192ctr`, `camellia256ctr`
 - Camellia-CCM: `camellia128ccm64`, `camellia192ccm64`, `camellia256ccm64`,
@@ -804,7 +804,8 @@ set vpn ipsec authentication ppk PPK-1 id PPK-ID-1
 **Configure the secret of the specified PPK.**
 
 Configure the same secret on both peers so that they derive the same IPsec SA
-keys.
+keys. Use a randomly generated secret with at least 256 bits of entropy
+({rfc}`8784`).
 
 A PPK requires a `secret` and at least one `id`. Otherwise, the commit fails.
 ````
@@ -812,7 +813,7 @@ A PPK requires a `secret` and at least one `id`. Otherwise, the commit fails.
 Example:
 
 ```none
-set vpn ipsec authentication ppk PPK-1 secret MySecretKey
+set vpn ipsec authentication ppk PPK-1 secret REPLACE-WITH-RANDOM-SECRET
 ```
 
 ````{cfgcmd} set vpn ipsec authentication ppk \<name\> secret-type \<plaintext | base64 | hex\>
