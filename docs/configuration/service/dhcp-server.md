@@ -1099,8 +1099,8 @@ vyos@vyos:~$
 
 ```{opcmd} show dhcp server leases sort \<key\>
 
-Sort the output by the specified key. Possible keys: client_id, end, hostname,
-ip, mac, pool, remaining, start, state (default = ip)
+Sort the output by the specified key. Possible keys: `client-id`, `end`, `hostname`,
+`ip`, `mac`, `pool`, `remaining`, `start`, `state` (the default is `ip`)
 ```
 
 
