@@ -161,7 +161,7 @@ configuration first and restore it after the reinstallation.
 
 ### Bare metal
 
-1. Enter the firmware setup (UEFI/BIOS setup utility) of the system.
+1. Enter the firmware setup (UEFI setup utility) of the system.
 2. Make sure the boot mode is UEFI and CSM/legacy boot is disabled.
 3. Make sure the Secure Boot key database includes the Microsoft UEFI CA for
    third-party boot loaders. On many servers this is part of the default or
