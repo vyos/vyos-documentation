@@ -235,7 +235,12 @@ Show whether the system was booted with UEFI Secure Boot enabled.
 
 :::{code-block} none
 vyos@vyos:~$ show secure-boot
-SecureBoot enabled
+Secure Boot            State
+---------------------  -------
+Supported by firmware  Yes
+Enabled in firmware    Yes
+Linux Kernel signed    Yes
+Active                 Yes
 :::
 
 On a system booted in legacy BIOS mode, the command also prints
@@ -249,8 +254,15 @@ Linux Kernel.
 
 :::{code-block} none
 vyos@vyos:~$ show secure-boot detail
-Issuer:  /CN=VyOS Networks Secure Boot CA
-Subject: /CN=VyOS Networks Secure Boot Signer 2025 - linux
+Component     Path                        Signed by
+------------  --------------------------  --------------------------------------------
+shim          sda2:/EFI/VyOS/shimx64.efi  Microsoft Corporation UEFI CA 2011
+                                          Microsoft UEFI CA 2023
+              sdb2:/EFI/VyOS/shimx64.efi  Microsoft Corporation UEFI CA 2011
+                                          Microsoft UEFI CA 2023
+GRUB          sda2:/EFI/VyOS/grubx64.efi  Debian Secure Boot CA
+              sdb2:/EFI/VyOS/grubx64.efi  Debian Secure Boot CA
+Linux Kernel  /boot/vmlinuz               VyOS Networks Secure Boot CA
 :::
 
 If Secure Boot is disabled, the command fails with `SecureBoot disabled`.
