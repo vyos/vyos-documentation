@@ -20,6 +20,7 @@ ospf
 pim
 pim6
 rip
+ripng
 rpki
 static
 ```
