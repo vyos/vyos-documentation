@@ -1397,50 +1397,452 @@ connected, kernel, ripng, static.
 
 (ospf-v3-op-cmd)=
 
-#### Operational Mode Commands
+### Operation
+
+The following commands show the router's OSPFv3 state.
+
+To show OSPFv3 state in a {abbr}`VRF (Virtual Routing and Forwarding)`
+instance, add `vrf <name>` after `ospfv3`, for example,
+`show ipv6 ospfv3 vrf <name> neighbor`.
+
+For installed routes, use `show ipv6 route vrf <name> ospfv3`.
+
+The `graceful-restart helper` and `database as-external any` commands don't
+support `vrf <name>`.
+
+```{opcmd} show ipv6 ospfv3
+
+**Show general OSPFv3 process information.**
+```
+
+```{opcmd} show ipv6 ospfv3 vrfs
+
+**Show VRF instances that run OSPFv3.**
+```
 
 ```{opcmd} show ipv6 ospfv3 neighbor
 
-This command displays the neighbors status.
+**Show summary information about all OSPFv3 neighbors of the router.**
 ```
+
 ```{opcmd} show ipv6 ospfv3 neighbor detail
 
-This command displays the neighbors information in a detailed form, not
-just a summary table.
+**Show detailed information about all OSPFv3 neighbors of the router.**
 ```
+
 ```{opcmd} show ipv6 ospfv3 neighbor drchoice
 
-This command displays the neighbor DR choice information.
+**Show the designated router and the backup designated router selected by
+OSPFv3 neighbors.**
 ```
-```{opcmd} show ipv6 ospfv3 interface [prefix]|[\<interface\> [prefix]]
 
-This command displays state and configuration of OSPF for the specified
-interface, or all interfaces if no interface is given. With the argument
-{cfgcmd}`prefix` this command shows connected prefixes to advertise.
+```{opcmd} show ipv6 ospfv3 interface
+
+**Show the OSPFv3 state and configuration of all interfaces that run OSPFv3.**
 ```
+
+```{opcmd} show ipv6 ospfv3 interface \<interface\>
+
+**Show the OSPFv3 state and configuration of the specified interface.**
+```
+
+```{opcmd} show ipv6 ospfv3 interface prefix
+
+**Show IPv6 prefixes that the router advertises on OSPFv3-enabled
+interfaces.**
+```
+
+```{opcmd} show ipv6 ospfv3 interface \<interface\> prefix
+
+**Show IPv6 prefixes that the router advertises on the specified
+interface.**
+```
+
+```{opcmd} show ipv6 ospfv3 interface prefix detail
+
+**Show IPv6 prefixes that the router advertises on OSPFv3-enabled interfaces and
+the details of each prefix.**
+```
+
+```{opcmd} show ipv6 ospfv3 interface \<interface\> prefix detail
+
+**Show IPv6 prefixes that the router advertises on the specified interface and
+the details of each prefix.**
+```
+
+```{opcmd} show ipv6 ospfv3 interface [\<interface\>] prefix \<prefix\> [match|detail]
+
+**Show the specified IPv6 prefix the router advertises on OSPFv3-enabled
+interfaces.**
+
+Use the optional arguments to control the output:
+
+- `<interface>`: Limit the output to the specified interface.
+- `match`: Include more specific prefixes covered by the specified prefix.
+- `detail`: Doesn't change the output.
+```
+
 ```{opcmd} show ipv6 ospfv3 route
 
-This command displays the OSPF routing table, as determined by the most
-recent SPF calculation.
+**Show the OSPFv3 routing table that the router built in the most recent SPF
+calculation.**
 ```
+
+```{opcmd} show ipv6 ospfv3 route detail
+
+**Show the OSPFv3 routing table that the router built in the most recent SPF
+calculation, including detailed information about each route.**
+```
+
+```{opcmd} show ipv6 ospfv3 route \<intra-area|inter-area|external-1|external-2\> [detail]
+
+**Show the OSPFv3 routes of the specified route type.**
+
+With `detail`, the command shows detailed information about each route, such as
+the advertising router ID, the area ID, and the metric.
+```
+
+```{opcmd} show ipv6 ospfv3 route summary
+
+**Show the total number of OSPFv3 routes and the number of routes of each
+type.**
+```
+
+```{opcmd} show ipv6 ospfv3 route \<prefix\>
+
+**Show OSPFv3 routes to the specified IPv6 prefix.**
+
+The output contains detailed information about each route.
+```
+
+```{opcmd} show ipv6 ospfv3 route \<prefix\> match [detail]
+
+**Show OSPFv3 routes to destinations within the specified IPv6 prefix.**
+
+The output includes routes to the specified prefix and to all more
+specific prefixes.
+
+Use the optional `detail` argument to show detailed information about each
+route.
+```
+
+```{opcmd} show ipv6 route ospfv3
+
+**Show OSPFv3 routes installed in the router's IPv6 routing table.**
+```
+
 ```{opcmd} show ipv6 ospfv3 border-routers
 
-This command displays a table of paths to area boundary and autonomous
-system boundary routers.
+**Show OSPFv3 routes to ABRs and ASBRs.**
 ```
+
+```{opcmd} show ipv6 ospfv3 border-routers detail
+
+**Show OSPFv3 routes to ABRs and ASBRs, including detailed information about
+each route.**
+```
+
+```{opcmd} show ipv6 ospfv3 border-routers \<A.B.C.D\>
+
+**Show OSPFv3 routes to the ABR or ASBR with the specified router ID.**
+```
+
+```{opcmd} show ipv6 ospfv3 linkstate detail
+
+**Show OSPFv3 routes to routers and networks in each area.**
+
+The output contains detailed information about each route.
+```
+
+```{opcmd} show ipv6 ospfv3 linkstate router \<A.B.C.D\>
+
+**Show OSPFv3 routes to the router with the specified router ID in each area.**
+
+The output contains detailed information about each route.
+```
+
+```{opcmd} show ipv6 ospfv3 linkstate network \<A.B.C.D\> \<A.B.C.D\>
+
+**Show OSPFv3 routes to the network advertised by the specified router with the
+specified link state ID.**
+
+The first argument is the router ID of the advertising router, and the second
+argument is the link state ID with which the router advertises the network.
+
+The output lists routes in each area and contains detailed information
+about each route.
+```
+
+```{opcmd} show ipv6 ospfv3 area
+
+**Show routers and networks in all OSPFv3 areas that can be reached from the
+router.**
+```
+
+```{opcmd} show ipv6 ospfv3 area \<A.B.C.D\>
+
+**Show routers and networks in the specified OSPFv3 area that can be reached
+from the router.**
+```
+
+```{opcmd} show ipv6 ospfv3 area \<A.B.C.D\> router \<A.B.C.D\>
+
+**Show routers and networks in the specified OSPFv3 area that can be reached
+from the router with the specified router ID.**
+```
+
 ```{opcmd} show ipv6 ospfv3 database
 
-This command displays a summary table with a database contents (LSA).
+**Show all OSPFv3 database entries.**
 ```
-```{opcmd} show ipv6 ospfv3 database \<type\> [A.B.C.D] [adv-router \<A.B.C.D\>|self-originate]
 
-This command displays a database contents for a specific link
-advertisement type.
+```{opcmd} show ipv6 ospfv3 database self-originated
+
+**Show OSPFv3 database entries advertised by the router itself.**
 ```
+
+```{opcmd} show ipv6 ospfv3 database \<as-external|group-membership|inter-prefix|inter-router|intra-prefix|link|network|router|type-7\>
+
+**Show OSPFv3 database entries of the specified LSA type.**
+```
+
+```{opcmd} show ipv6 ospfv3 database \<as-external|group-membership|inter-prefix|inter-router|intra-prefix|link|network|router|type-7\> self-originated
+
+**Show OSPFv3 database entries of the specified LSA type advertised by the
+router itself.**
+```
+
+```{opcmd} show ipv6 ospfv3 database \<as-external|group-membership|inter-prefix|inter-router|intra-prefix|link|network|router|type-7\> self-originated \<detail|dump|internal\>
+
+**Show OSPFv3 database entries of the specified LSA type advertised by the
+router itself in the specified output format.**
+
+The output format can be one of the following:
+
+- `detail`: Shows detailed information about each entry.
+- `dump`: Shows each entry as raw data in hexadecimal format.
+- `internal`: Shows internal information about each entry, such as flags, lock
+  count, and retransmission count.
+```
+
+```{opcmd} show ipv6 ospfv3 database \<as-external|group-membership|inter-prefix|inter-router|intra-prefix|link|network|router|type-7\> \<detail|dump|internal\>
+
+**Show OSPFv3 database entries of the specified LSA type in the specified
+output format.**
+
+The output format can be one of the following:
+
+- `detail`: Shows detailed information about each entry.
+- `dump`: Shows each entry as raw data in hexadecimal format.
+- `internal`: Shows internal information about each entry, such as flags, lock
+  count, and retransmission count.
+```
+
+```{opcmd} show ipv6 ospfv3 database \<as-external|group-membership|inter-prefix|inter-router|intra-prefix|link|network|router|type-7\> linkstate-id \<A.B.C.D\> \<detail|dump|internal\>
+
+**Show OSPFv3 database entries of the specified LSA type with the specified link
+state ID in the specified output format.**
+
+The output format can be one of the following:
+
+- `detail`: Shows detailed information about each entry.
+- `dump`: Shows each entry as raw data in hexadecimal format.
+- `internal`: Shows internal information about each entry, such as flags, lock
+  count, and retransmission count.
+```
+
+```{opcmd} show ipv6 ospfv3 database \<group-membership|inter-prefix|inter-router|intra-prefix|link|network|router|type-7\> \<A.B.C.D\>
+
+**Show OSPFv3 database entries of the specified LSA type with the specified link
+state ID.**
+```
+
+```{opcmd} show ipv6 ospfv3 database \<group-membership|inter-prefix|inter-router|intra-prefix|link|network|router|type-7\> \<A.B.C.D\> \<detail|dump|internal\>
+
+**Show OSPFv3 database entries of the specified LSA type with the specified link
+state ID in the specified output format.**
+
+The output format can be one of the following:
+
+- `detail`: Shows detailed information about each entry.
+- `dump`: Shows each entry as raw data in hexadecimal format.
+- `internal`: Shows internal information about each entry, such as flags, lock
+  count, and retransmission count.
+```
+
+```{opcmd} show ipv6 ospfv3 database \<as-external|group-membership|inter-prefix|inter-router|intra-prefix|link|network|router|type-7\> adv-router \<A.B.C.D\> \<detail|dump|internal\>
+
+**Show OSPFv3 database entries of the specified LSA type advertised by the
+router with the specified router ID in the specified output format.**
+
+The output format can be one of the following:
+
+- `detail`: Shows detailed information about each entry.
+- `dump`: Shows each entry as raw data in hexadecimal format.
+- `internal`: Shows internal information about each entry, such as flags, lock
+  count, and retransmission count.
+```
+
+```{opcmd} show ipv6 ospfv3 database \<as-external|group-membership|inter-prefix|inter-router|intra-prefix|link|network|router|type-7\> adv-router \<A.B.C.D\> linkstate-id \<A.B.C.D\> \<dump|internal\>
+
+**Show OSPFv3 database entries of the specified LSA type with the specified
+link state ID, advertised by the router with the specified router ID, in the
+specified output format.**
+
+The output format can be one of the following:
+
+- `dump`: Shows each entry as raw data in hexadecimal format.
+- `internal`: Shows internal information about each entry, such as flags, lock
+  count, and retransmission count.
+```
+
+```{opcmd} show ipv6 ospfv3 database adv-router \<A.B.C.D\> linkstate-id \<A.B.C.D\> \<detail|dump|internal\>
+
+**Show OSPFv3 database entries of any LSA type with the specified link state ID,
+advertised by the router with the specified router ID, in the specified output
+format.**
+
+The first argument is the router ID of the advertising router, and the second
+argument is the link state ID.
+
+The output format can be one of the following:
+
+- `detail`: Shows detailed information about each entry.
+- `dump`: Shows each entry as raw data in hexadecimal format.
+- `internal`: Shows internal information about each entry, such as flags, lock
+  count, and retransmission count.
+```
+
+```{opcmd} show ipv6 ospfv3 database \<as-external|group-membership|inter-prefix|inter-router|intra-prefix|link|network|router|type-7\> \<A.B.C.D\> self-originated
+
+**Show detailed OSPFv3 database entries of the specified LSA type with the
+specified link state ID, advertised by the router itself.**
+```
+
+```{opcmd} show ipv6 ospfv3 database \<as-external|group-membership|inter-prefix|inter-router|intra-prefix|link|network|router|type-7\> \<A.B.C.D\> self-originated \<detail|dump|internal\>
+
+**Show OSPFv3 database entries of the specified LSA type with the specified link
+state ID, advertised by the router itself, in the specified output format.**
+
+The output format can be one of the following:
+
+- `detail`: Shows detailed information about each entry.
+- `dump`: Shows each entry as raw data in hexadecimal format.
+- `internal`: Shows internal information about each entry, such as flags, lock
+  count, and retransmission count.
+```
+
+```{opcmd} show ipv6 ospfv3 database as-external \<A.B.C.D\> \<A.B.C.D\>
+
+**Show OSPFv3 AS-external database entries with the specified link state ID,
+advertised by the router with the specified router ID.**
+
+The first argument is the link state ID, and the second argument is the router
+ID of the advertising router.
+```
+
+```{opcmd} show ipv6 ospfv3 database as-external \<A.B.C.D\> \<A.B.C.D\> \<dump|internal\>
+
+**Show OSPFv3 AS-external database entries with the specified link state ID,
+advertised by the router with the specified router ID, in the specified output
+format.**
+
+The first argument is the link state ID, and the second argument is the router
+ID of the advertising router.
+```
+
+```{opcmd} show ipv6 ospfv3 database as-external any \<A.B.C.D\>
+
+**Show OSPFv3 AS-external database entries advertised by the router with the
+specified router ID.**
+```
+
 ```{opcmd} show ipv6 ospfv3 redistribute
 
-This command displays external information redistributed into OSPFv3
+**Show external routes that the router redistributes into OSPFv3.**
 ```
+
+```{opcmd} show ipv6 ospfv3 graceful-restart helper
+
+**Show the OSPFv3 graceful restart helper configuration and status.**
+```
+
+```{opcmd} restart ospfv3
+
+**Restart OSPFv3 on the router.**
+
+The restart resets all the router's OSPFv3 neighbors, including the neighbors in
+VRF instances.
+```
+
+```{opcmd} show ipv6 ospfv3 database \<detail|dump|internal\>
+
+**Show all OSPFv3 database entries in the specified output format.**
+
+The output format can be one of the following:
+
+- `detail`: Shows detailed information about each entry.
+- `dump`: Shows each entry as raw data in hexadecimal format.
+- `internal`: Shows internal information about each entry, such as flags, lock
+  count, and retransmission count.
+```
+
+```{opcmd} show ipv6 ospfv3 database self-originated \<detail|dump|internal\>
+
+**Show OSPFv3 database entries advertised by the router itself in the specified
+output format.**
+
+The output format can be one of the following:
+
+- `detail`: Shows detailed information about each entry.
+- `dump`: Shows each entry as raw data in hexadecimal format.
+- `internal`: Shows internal information about each entry, such as flags, lock
+  count, and retransmission count.
+```
+
+```{opcmd} show ipv6 ospfv3 database linkstate-id \<A.B.C.D\> \<detail|dump|internal\>
+
+**Show OSPFv3 database entries of any LSA type with the specified link state ID
+in the specified output format.**
+
+With `vrf <name>`, the command ignores the specified link state ID and output
+format, and shows summary information about entries with link state ID
+`0.0.0.0`.
+
+The output format can be one of the following:
+
+- `detail`: Shows detailed information about each entry.
+- `dump`: Shows each entry as raw data in hexadecimal format.
+- `internal`: Shows internal information about each entry, such as flags, lock
+  count, and retransmission count.
+```
+
+<!--
+Intentionally not documented: these commands are defined in the XML but fail
+on a live system.
+
+```{opcmd} show ipv6 ospfv3 database any \<A.B.C.D\> \<A.B.C.D\> [\<detail|dump|internal\>]
+```
+
+```{opcmd} show ipv6 ospfv3 database as-external any \<A.B.C.D\> \<detail|dump|internal\>
+```
+
+```{opcmd} show ipv6 ospfv3 database as-external \<A.B.C.D\> \<detail|dump|internal\>
+```
+
+```{opcmd} show ipv6 ospfv3 database as-external \<A.B.C.D\> \<A.B.C.D\> detail
+```
+
+```{opcmd} show ipv6 ospfv3 database \<as-external|group-membership|inter-prefix|inter-router|intra-prefix|link|network|router|type-7\> adv-router \<A.B.C.D\> linkstate-id \<A.B.C.D\> detail
+```
+
+```{opcmd} show ipv6 ospfv3 route \<prefix\> longer
+```
+
+```{opcmd} show ipv6 ospfv3 vrf \<name\> graceful-restart helper
+```
+-->
+
 
 (ospf-v3-config-example)=
 
