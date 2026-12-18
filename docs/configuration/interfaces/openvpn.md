@@ -45,6 +45,27 @@ This option applies only to OpenVPN clients.
 ```
 
 
+```{cfgcmd} set interfaces openvpn \<interface\> bind-vrf \<name\>
+
+**Send and receive the tunnel's encrypted traffic (the transport) in the
+specified VRF.**
+
+Use this when the remote peer is only reachable through a VRF, for example
+when the WAN interface is in a VRF. It is independent of `vrf`, which places
+the OpenVPN interface itself into a VRF: both can be set, to the same or
+to different VRFs.
+
+`local-host` must be an address in this VRF. A `remote-host` given as a
+name is still resolved through the default VRF, so use IP addresses when
+the DNS servers are only reachable through this VRF.
+
+It cannot be combined with `openvpn-option bind-dev`, and the VRF cannot be
+deleted while it is in use here.
+
+Changing this option restarts the tunnel.
+```
+
+
 ```{cfgcmd} set interfaces openvpn \<interface\> description \<description\>
 
 Configure the description for the OpenVPN interface.
@@ -263,6 +284,9 @@ enabled to avoid compatibility issues with existing clients.
    This command enables {abbr}`DCO (Data Channel Offload)` and loads the required
    kernel module. Unless configured otherwise, it also lowers the interface
    MTU to 1420 bytes (see `mtu` above).
+
+   With `bind-vrf`, {abbr}`DCO (Data Channel Offload)` is only supported
+   over TCP.
 ```
 
 
@@ -601,6 +625,9 @@ Configure fast LZO compression on this TUN/TAP interface.
 ```{cfgcmd} set interfaces openvpn \<interface\> vrf \<name\>
 
 Assign the interface to a specific VRF instance.
+
+This only affects the tunneled traffic. To reach the remote peer through a
+VRF, use `bind-vrf`.
 ```
 
 ## Operation mode
