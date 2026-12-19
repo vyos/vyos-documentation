@@ -861,6 +861,9 @@ set vpn ipsec remote-access connection rw authentication local-users username vy
 set vpn ipsec remote-access connection rw authentication always-send-cert
 ```
 
+Commit the configuration. The commands in the next section are operational
+commands. In configuration mode, run them with the `run` prefix.
+
 #### Client configuration
 
 Most operating systems include a client for IPsec IKEv2 VPN connections. Others
