@@ -55,6 +55,14 @@ set vpn openconnect ssl certificate <pki-cert-name>
 set vpn openconnect ssl passphrase <pki-password>
 ```
 
+```{cfgcmd} set vpn openconnect listen-host-is-dyndns
+
+Ask compatible clients to resolve the VPN server hostname again when they
+reconnect. Enable this option if the server's public IP address can change
+and clients connect using a hostname.
+
+This option is disabled by default.
+```
 
 ### 2FA OTP support
 
