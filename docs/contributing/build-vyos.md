@@ -304,6 +304,9 @@ stops at the first failure:
   (`/config/interface-mapping.json`). Deleting an interface configuration
   must not free its name, editing the store must rename interfaces, and a
   lost store must reproduce the same names from the hardware.
+  `rename interfaces ethernet` must rename and swap interfaces together with
+  their configuration on the next boot, and renaming back must cancel a
+  pending rename.
 
 `test-interface-naming-vmware`
 : Same as `test-interface-naming`, but the VM presents itself as VMware
