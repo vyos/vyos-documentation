@@ -2,9 +2,9 @@
 myst:
   html_meta:
     description: |
-      The zone-based firewall groups interfaces into zones and controls which
-      packets the router forwards between and within zones, which packets the
-      router receives, and which packets the router generates.
+      The zone-based firewall allows administrators to group interfaces
+      into zones and control traffic flows between and within zones
+      rather than individual interfaces.
     keywords: firewall, zone-based firewall, zone, local zone, rule set
 ---
 
@@ -16,9 +16,9 @@ The **zone-based firewall** controls which packets the router forwards between
 and within network segments such as LAN, WAN, or DMZ, which packets the router
 receives, and which packets the router generates.
 
-The firewall groups the interfaces or
-{abbr}`VRF (Virtual Routing and Forwarding)` instances that belong to the
-segments into **zones**. The firewall applies a **rule set**, a
+The zone-based firewall allows administrators to group interfaces or
+{abbr}`VRF (Virtual Routing and Forwarding)` instances into **zones**.
+It firewall applies a **rule set**, a
 **default rule set**, or a **default action** to each direction between zones
 and the **intra-zone filtering** to packets within a zone. A direction goes
 from the **source zone** to the **destination zone** of a packet.
