@@ -8,7 +8,7 @@ myst:
     keywords: ipsec, site-to-site, vpn, policy-based, route-based, vti, tunnel
 ---
 
-(size2site-ipsec)=
+(site2site-ipsec)=
 
 # IPsec site-to-site VPN
 
@@ -292,7 +292,7 @@ set vpn ipsec site-to-site peer PEER-1 authentication x509 passphrase MyPassphra
 **Configure the CA certificate that the router uses to verify the X.509
 certificate of the specified site-to-site peer.**
 
-Repeat this command to trust the certificates of multiple CAs.
+Repeat the command to trust the certificates of multiple CAs.
 
 :::{note}
 The router accepts certificates issued by any CA configured under `vpn ipsec`,
@@ -452,7 +452,7 @@ set vpn ipsec site-to-site peer PEER-1 connection-type none
 
 ````{cfgcmd} set vpn ipsec site-to-site peer \<name\> default-esp-group \<name\>
 
-**Configure the default ESP group for the specified site-to-site peer.**
+**Configure the default ESP group of the specified site-to-site peer.**
 
 A tunnel or the VTI uses this ESP group to secure traffic to the peer if no
 `esp-group` is configured for that tunnel or VTI.
@@ -786,6 +786,11 @@ Show all active IKE SAs of the router and their IPsec SAs, including the
 negotiated parameters of each SA.
 ````
 
+````{opcmd} show vpn ipsec connections
+
+Show the state of the IKE and IPsec connections of the router.
+````
+
 ````{opcmd} show vpn debug
 
 Show IPsec debugging information.
@@ -986,7 +991,6 @@ set interfaces vti vti0 address '10.100.100.1/30'
 set protocols static route 0.0.0.0/0 next-hop '192.0.2.1'
 set protocols static route 192.168.1.0/24 next-hop '10.100.100.2'
 set vpn ipsec interface 'eth0'
-set vpn ipsec options disable-route-autoinstall
 set vpn ipsec authentication psk PSK-1 id '192.0.2.2'
 set vpn ipsec authentication psk PSK-1 id '198.51.100.2'
 set vpn ipsec authentication psk PSK-1 secret 'MySecretKey'
@@ -1018,7 +1022,6 @@ set interfaces vti vti0 address '10.100.100.2/30'
 set protocols static route 0.0.0.0/0 next-hop '198.51.100.1'
 set protocols static route 192.168.0.0/24 next-hop '10.100.100.1'
 set vpn ipsec interface 'eth0'
-set vpn ipsec options disable-route-autoinstall
 set vpn ipsec authentication psk PSK-1 id '192.0.2.2'
 set vpn ipsec authentication psk PSK-1 id '198.51.100.2'
 set vpn ipsec authentication psk PSK-1 secret 'MySecretKey'
