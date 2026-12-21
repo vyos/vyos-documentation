@@ -30,6 +30,14 @@ For example: /tmp/vyos-1.2.3-amd64.iso.
 If there isn't enough free disk space, the installation will be canceled.
 To delete images, use the {opcmd}`delete system image` command.
 
+:::{note}
+If the running system has UEFI Secure Boot enabled, the Linux Kernel of the
+new image must be signed by a trusted key. Otherwise the installation is
+canceled, because the new image would not boot. Only LTS images are signed
+for Secure Boot, so stream and rolling images cannot be added while Secure
+Boot is enabled. See {ref}`secure-boot` for details.
+:::
+
 
 VyOS associates configuration with each image, and each image has its own
 unique configuration copy. This differs from traditional network routers where
@@ -84,6 +92,8 @@ You can use `latest` option. It loads the latest available Rolling release.
 vyos@vyos:~$ add system image latest
 ```
 
+% stop_vyoslinter
+
 :::{note}
 To use the `latest` option, "system update-check url" must be
 configured appropriately for your installed release.
@@ -91,8 +101,10 @@ configured appropriately for your installed release.
 For updates to the Rolling Release for AMD64, the following URL may be
 used:
 
-<https://raw.githubusercontent.com/vyos/vyos-nightly-build/rolling/version.json>
+<https://raw.githubusercontent.com/vyos/vyos-nightly-build/refs/heads/rolling/version.json>
 :::
+
+% start_vyoslinter
 
 :::{hint}
 You can access the latest Rolling Release for AMD64 from a web
