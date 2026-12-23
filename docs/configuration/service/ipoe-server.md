@@ -414,7 +414,316 @@ Specify DHCPv4 relay IP address to pass requests to. If specified giaddr is also
 Specifies relay agent IP addre
 ```
 
+<<<<<<< HEAD
 ### Global Advanced options
+=======
+Example:
+
+```none
+set service ipoe-server gateway-address 192.0.2.1/24
+set service ipoe-server gateway-address 198.51.100.1/24
+```
+
+### IPv6 address assignment
+
+Use the following commands to configure the named IPv6 pools from which
+the IPoE server assigns client addresses and delegated prefixes.
+
+```{cfgcmd} set service ipoe-server client-ipv6-pool \<name\> prefix \<h:h:h:h:h:h:h:h/h\> mask \<48-128\>
+
+**Configure an IPv6 prefix with mask length as part of the specified
+client pool.**
+
+The system divides this prefix into smaller networks based on the
+specified mask length. Clients using this pool receive an individual
+network of the specified mask length.
+
+The default mask is 64. Repeat the command to add several prefixes to
+the same pool.
+```
+
+Example:
+
+```none
+set service ipoe-server client-ipv6-pool IPV6-POOL prefix 2001:db8:8002::/48 mask 64
+```
+
+```{cfgcmd} set service ipoe-server client-ipv6-pool \<name\> delegate \<h:h:h:h:h:h:h:h/h\> delegation-prefix \<32-64\>
+
+**Configure an IPv6 prefix with delegation-prefix length as part of
+the specified client pool.**
+
+The system divides this prefix into smaller prefixes based on the
+specified delegation-prefix length. Clients using this pool are
+delegated an individual prefix of the specified length through DHCPv6
+prefix delegation
+([RFC 3633](https://datatracker.ietf.org/doc/html/rfc3633)).
+
+Repeat the command to add several prefixes to the same pool.
+
+A `prefix` must also be configured in the same pool. Otherwise, the
+commit fails.
+```
+
+Example:
+
+```none
+set service ipoe-server client-ipv6-pool IPV6-POOL delegate 2001:db8:8003::/48 delegation-prefix 56
+```
+
+```{cfgcmd} set service ipoe-server default-ipv6-pool \<name\>
+
+**Configure the IPv6 pool used by default for both client address
+assignment and prefix delegation.**
+
+The `Stateful-IPv6-Address-Pool` and `Delegated-IPv6-Prefix-Pool`
+attributes received from RADIUS override this selection.
+```
+
+Example:
+
+```none
+set service ipoe-server default-ipv6-pool IPV6-POOL
+```
+
+### Name servers
+
+```{cfgcmd} set service ipoe-server name-server \<address\>
+
+**Configure a DNS server address advertised to IPoE clients.**
+
+Repeat the command to configure up to two IPv4 and up to three IPv6
+name servers.
+```
+
+Example:
+
+```none
+set service ipoe-server name-server 192.0.2.53
+set service ipoe-server name-server 2001:db8::53
+```
+
+### DHCP lease
+
+:::{note}
+If an interface forwards DHCP requests with `external-dhcp dhcp-relay`,
+the lease timings sent by the external DHCP server take precedence over
+`lease-time`, `renew-time` and `rebind-time`. The configured values only
+apply as a fallback for options the reply of the external server does not
+carry. The commit prints a warning if one of them is configured on such a
+setup.
+:::
+
+```{cfgcmd} set service ipoe-server lease-time \<1-2147483647\>
+
+**Configure the DHCP lease time, in seconds, offered to IPoE
+clients.**
+
+The default is 600.
+```
+
+Example:
+
+```none
+set service ipoe-server lease-time 3600
+```
+
+```{cfgcmd} set service ipoe-server max-lease-time \<1-2147483647\>
+
+**Configure the server-side session expiry timer, in seconds, applied
+if a client does not renew its DHCP lease in time.**
+
+This value is internal to the server; it is not sent to the client
+and does not limit the lease time the client can request. The
+effective timer is the larger of this value and `lease-time`, so a
+value smaller than `lease-time` has no effect.
+
+The default is `lease-time` plus 10%.
+```
+
+Example:
+
+```none
+set service ipoe-server max-lease-time 4000
+```
+
+```{cfgcmd} set service ipoe-server renew-time \<1-2147483647\>
+
+**Configure the DHCP renewal (T1) time, in seconds, after which the
+client attempts to renew its lease with the server that issued it.**
+
+If unset, or greater than `lease-time`, the server derives the value
+from `lease-time`. If it is also greater than `rebind-time`, the
+server instead recalculates it as `rebind-time` multiplied by 4/7.
+```
+
+Example:
+
+```none
+set service ipoe-server lease-time 3600
+set service ipoe-server renew-time 1800
+```
+
+```{cfgcmd} set service ipoe-server rebind-time \<1-2147483647\>
+
+**Configure the DHCP rebinding (T2) time, in seconds, after which the
+client attempts to rebind its lease with any available server.**
+
+If unset, or greater than `lease-time`, the server derives the value
+from `lease-time`.
+
+If this value is below the renewal time, the server lowers the renewal
+time to `rebind-time` multiplied by 4/7, even if `renew-time` is not
+configured. The commit prints a warning in that case.
+```
+
+Example:
+
+```none
+set service ipoe-server lease-time 3600
+set service ipoe-server rebind-time 3150
+```
+
+### Session and connection limits
+
+```{cfgcmd} set service ipoe-server idle-timeout \<0-86400\>
+
+**Configure the time, in seconds, after which sessions with no
+packets from the client are disconnected.**
+
+Typically used together with `mode l3`.
+```
+
+Example:
+
+```none
+set service ipoe-server idle-timeout 300
+```
+
+```{cfgcmd} set service ipoe-server max-concurrent-sessions \<0-65535\>
+
+**Configure the maximum number of session start attempts the server
+can process concurrently.**
+```
+
+Example:
+
+```none
+set service ipoe-server max-concurrent-sessions 64
+```
+
+```{cfgcmd} set service ipoe-server limits connection-limit \<rate\>
+
+**Configure the acceptable rate of new connections from a single
+source.**
+
+Specify the rate as `<count>/min` or `<count>/sec`, where `<count>` is
+an integer.
+```
+
+Example:
+
+```none
+set service ipoe-server limits connection-limit 10/min
+```
+
+```{cfgcmd} set service ipoe-server limits burst \<count\>
+
+**Configure the number of connections from a single source accepted
+without rate limiting.**
+
+Further connections from that source are limited to the
+`connection-limit` rate.
+
+The count resets after the timeout period without connections.
+```
+
+Example:
+
+```none
+set service ipoe-server limits burst 3
+```
+
+```{cfgcmd} set service ipoe-server limits timeout \<seconds\>
+
+**Configure the period without new connections, in seconds, after
+which a source's burst allowance is restored.**
+```
+
+Example:
+
+```none
+set service ipoe-server limits timeout 60
+```
+
+### Traffic shaping
+
+```{cfgcmd} set service ipoe-server shaper fwmark \<1-2147483647\>
+
+**Exclude traffic marked with the specified firewall mark value from
+bandwidth shaping.**
+```
+
+Example:
+
+```none
+set service ipoe-server shaper fwmark 223
+```
+
+### Session scripts
+
+The IPoE server can run scripts at different stages of the session life
+cycle.
+
+```{cfgcmd} set service ipoe-server extended-scripts on-pre-up \<path\>
+
+**Configure a script to run before the session interface comes up.**
+```
+
+Example:
+
+```none
+set service ipoe-server extended-scripts on-pre-up /config/scripts/ipoe-pre-up.sh
+```
+
+```{cfgcmd} set service ipoe-server extended-scripts on-up \<path\>
+
+**Configure a script to run when the session interface is completely
+configured and started.**
+```
+
+Example:
+
+```none
+set service ipoe-server extended-scripts on-up /config/scripts/ipoe-up.sh
+```
+
+```{cfgcmd} set service ipoe-server extended-scripts on-down \<path\>
+
+**Configure a script to run when the session interface is about to
+terminate.**
+```
+
+Example:
+
+```none
+set service ipoe-server extended-scripts on-down /config/scripts/ipoe-down.sh
+```
+
+```{cfgcmd} set service ipoe-server extended-scripts on-change \<path\>
+
+**Configure a script to run when the session is changed by RADIUS CoA
+handling.**
+```
+
+Example:
+
+```none
+set service ipoe-server extended-scripts on-change /config/scripts/ipoe-change.sh
+```
+
+### Miscellaneous
+>>>>>>> d2235d3 (ipoe-server: T9289: document DHCP lease-time options)
 
 ```{cfgcmd} set service ipoe-server description \<description\>
 
