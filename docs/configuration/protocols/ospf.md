@@ -1,16 +1,63 @@
+---
+myst:
+  html_meta:
+    description: |
+      OSPF is a link-state routing protocol that directs IP traffic along the
+      shortest path within an autonomous system. This page covers OSPF areas,
+      costs, and LSAs, and documents the configuration and operational commands
+      for both OSPFv2 (IPv4) and OSPFv3 (IPv6) in VyOS.
+    keywords: ospf, ospfv2, ospfv3, lsa, cost, redistribution, virtual link
+---
+
 (routing-ospf)=
 
 # OSPF
 
-{abbr}`OSPF (Open Shortest Path First)` is a routing protocol for Internet
-Protocol (IP) networks. It uses a link state routing (LSR) algorithm and falls
-into the group of interior gateway protocols (IGPs), operating within a single
-autonomous system (AS). It is defined as OSPF Version 2 in {rfc}`2328` (1998)
-for IPv4. Updates for IPv6 are specified as OSPF Version 3 in {rfc}`5340`
-(2008). OSPF supports the {abbr}`CIDR (Classless Inter-Domain Routing)`
-addressing model.
+{abbr}`OSPF (Open Shortest Path First)` is a routing protocol that directs
+traffic in an {abbr}`IP (Internet Protocol)` network along the shortest path to
+its destination.
 
-OSPF is a widely used IGP in large enterprise networks.
+Routers that run OSPF exchange information about their interfaces: the IP
+networks that the interfaces connect to and the **OSPF cost** of each interface.
+The OSPF cost is a number that the router assigns to an interface. By default,
+the router calculates the cost from the interface bandwidth: the higher the
+bandwidth, the lower the cost, until the cost reaches 1.
+
+A router sends information about its interfaces and their costs to other
+routers in an {abbr}`LSA (Link-State Advertisement)`. Each router stores the
+received LSAs in its own database.
+
+Traffic from a router to a destination IP network can follow several **paths**.
+A path is the sequence of outgoing interfaces traffic traverses until it reaches
+the destination network. The router adds up the costs of the interfaces on each
+path and sends traffic along the path with the lowest total. This path is the
+**shortest path**. When several paths have the same lowest total, the router
+uses them simultaneously.
+
+OSPF lets administrators group routers and their interfaces into **areas** to
+reduce the size of the link-state databases and the amount of OSPF traffic. A
+router sends LSAs that describe its interfaces in an area only to routers in
+that area. A router maintains a separate LSA database for each of its areas.
+
+All areas connect to the **backbone area**, directly or through a **virtual
+link**. A virtual link is a configured connection through another area, called a
+**transit area**. Traffic between two non-backbone areas passes through the
+backbone area. A router with interfaces in several areas is an
+{abbr}`ABR (Area Border Router)`. ABRs summarize an area's IP networks and pass
+these summaries, each with the cost to reach the network, to all other areas
+through the backbone area.
+
+OSPF is designed to run within a single {abbr}`AS (Autonomous System)`. An AS is
+a group of routers under a single administration, such as a company network. An
+AS that runs OSPF contains one or more areas. Routers of different ASes exchange
+routes with another protocol, such as {abbr}`BGP (Border Gateway Protocol)`.
+Routes that the router receives from other routing protocols, such as BGP, or
+has locally, such as static or connected routes, and redistributes into OSPF are
+**external routes**.
+
+{rfc}`2328` defines {abbr}`OSPFv2 (OSPF version 2)` for
+{abbr}`IPv4 (IP version 4)`. {rfc}`5340` defines {abbr}`OSPFv3 (OSPF version 3)`
+for {abbr}`IPv6 (IP version 6)`.
 
 ## OSPFv2 (IPv4)
 
@@ -18,985 +65,1784 @@ OSPF is a widely used IGP in large enterprise networks.
 
 #### General
 
-VyOS does not have a special command to start the OSPF process. The OSPF process
-starts when the first ospf enabled interface is configured.
+The router runs OSPF when the configuration contains any `set protocols ospf`
+command. The commands in this section configure the general OSPF settings of the
+router.
 
-```{cfgcmd} set protocols ospf area \<number\> network \<A.B.C.D/M\>
+To run OSPF in a {abbr}`VRF (Virtual Routing and Forwarding)` instance, use the
+same commands under `set vrf name <name> protocols ospf`.
 
-   This command specifies the OSPF enabled interface(s). If the interface has
-   an address from defined range then the command enables OSPF on this
-   interface so router can provide network information to the other ospf
-   routers via this interface.
+````{cfgcmd} set protocols ospf area \<number\> network \<A.B.C.D/M\>
 
-   This command is also used to enable the OSPF process. The area number can be
-   specified in decimal notation in the range from 0 to 4294967295. Or it
-   can be specified in dotted decimal notation similar to ip address.
+**Enable OSPF on the interfaces with an address inside a network prefix and
+assign these interfaces to the specified area.**
 
-   Prefix length in interface must be equal or bigger (i.e. smaller network)
-   than prefix length in network statement. For example statement above doesn't
-   enable ospf on interface with address 192.168.1.1/23, but it does on
-   interface with address 192.168.1.129/25.
+The router compares the first M bits of the interface address with the same bits
+of the network prefix, where M is the prefix length. The prefix length of the
+interface address does not affect the match.
 
-   In some cases it may be more convenient to enable OSPF on a per
-   interface/subnet
-   basis {cfgcmd}`set protocols ospf interface <interface> area <x.x.x.x | x>`
+The area number is a decimal number from 0 to 4294967295 or a dotted decimal
+number like an IPv4 address. Area 0, or 0.0.0.0, is the backbone area.
+
+Use non-overlapping prefixes for different areas. The commit fails if you
+configure the same prefix in two areas or combine this command with
+{cfgcmd}`set protocols ospf interface <interface> area <x.x.x.x | x>`.
+````
+
+Example:
+
+````none
+set protocols ospf area 0 network 192.0.2.128/25
+````
+
+The example enables OSPF on an interface with the address 192.0.2.129/24 and on
+an interface with the address 192.0.2.193/26.
+
+```{cfgcmd} set protocols ospf auto-cost reference-bandwidth \<1-4294967\>
+
+**Configure the reference bandwidth that the router uses to calculate the cost
+of interfaces.**
+
+The router divides the reference bandwidth by an interface's bandwidth and
+rounds the result to the nearest integer. The cost is at least 1 and at most
+65535. A loopback interface has the cost 0.
+
+The reference bandwidth is in Mbit/s. The default is 100.
+
+The bandwidth of an interface is the value of
+{cfgcmd}`set protocols ospf interface <interface> bandwidth <number>` or, when
+this is not set, the speed that the router detects for the interface. When the
+router detects no speed, it uses 10000 Mbit/s. A cost set with
+{cfgcmd}`set protocols ospf interface <interface> cost <number>` replaces the
+calculated cost.
 ```
 
+Example:
 
-```{cfgcmd} set protocols ospf auto-cost reference-bandwidth \<number\>
-
-This command sets the reference bandwidth for cost calculations, where
-bandwidth can be in range from 1 to 4294967, specified in Mbits/s. The
-default is 100Mbit/s (i.e. a link of bandwidth 100Mbit/s or higher will
-have a cost of 1. Cost of lower bandwidth links will be scaled with
-reference to this cost).
+```none
+set protocols ospf auto-cost reference-bandwidth 1000
 ```
 
+With this value, an interface with a bandwidth of 1000 Mbit/s or more has the
+cost 1, and an interface with a bandwidth of 100 Mbit/s has the cost 10.
 
-```{cfgcmd} set protocols ospf parameters router-id \<rid\>
+```{cfgcmd} set protocols ospf parameters router-id \<A.B.C.D\>
 
-This command sets the router-ID of the OSPF process. The router-ID may be an
-IP address of the router, but need not be – it can be any arbitrary 32bit
-number. However it MUST be unique within the entire OSPF domain to the OSPF
-speaker – bad things will happen if multiple OSPF speakers are configured
-with the same router-ID!
+**Configure the router ID that identifies the router in OSPF.**
+
+The router ID is a 32-bit number written as an IPv4 address. The router ID does
+not need to be an address of the router. Each router in the AS must use a unique
+router ID. Directly connected routers with the same router ID do not exchange
+routing information with each other.
+
+When no router ID is configured, the router selects one automatically. A new
+router ID takes effect immediately only when the router has no neighbor in the
+Full state. Otherwise, restart OSPF with `restart ospf`.
+
+:::{warning}
+Restarting OSPF resets all OSPF neighbors of the router, including the neighbors
+in VRF instances.
+:::
+```
+
+Example:
+
+```none
+set protocols ospf parameters router-id 192.0.2.1
 ```
 
 #### Optional
 
+The commands in this section are optional and adjust the behavior of OSPF on the
+router.
+
 ```{cfgcmd} set protocols ospf compatible rfc1583
 
-{rfc}`2328`, the successor to {rfc}`1583`, suggests according to section
-G.2 (changes) in section 16.4.1 a change to the path preference algorithm
-that prevents possible routing loops that were possible in the old version
-of OSPFv2. More specifically it demands that inter-area paths and
-intra-area backbone path are now of equal preference but still both
-preferred to external paths.
+**Enable the {rfc}`1583` rules for choosing among paths to the routers that
+advertise external routes.**
 
-This command should NOT be set normally.
+By default, the router uses the {rfc}`2328` rules. These rules first select the
+paths inside a non-backbone area to an advertising router, and then compare the
+costs of the selected paths. When there are no such paths, the router compares
+the costs of all paths. The {rfc}`1583` rules skip the selection of paths inside
+a non-backbone area and can cause routing loops that the {rfc}`2328` rules
+prevent.
+
+All routers in the AS should use the same rules. Use this command only for
+compatibility with routers that use the {rfc}`1583` rules.
 ```
 
+Example:
+
+```none
+set protocols ospf compatible rfc1583
+```
 
 ```{cfgcmd} set protocols ospf compatible rfc7474
 
-Enable strict {rfc}`7474` sequence number validation for OSPFv2
-cryptographic authentication (MD5 and HMAC-SHA). Received packets must
-then have a strictly increasing sequence number.
+**Accept a received OSPFv2 packet that uses cryptographic authentication only if
+its sequence number is greater than the sequence number of the last packet
+accepted from the same neighbor.**
 
-When this option is not set, packets with equal sequence numbers are also
-accepted. This is required for interoperability with implementations that
-may reuse sequence numbers, such as Cisco NX-OS.
+When this option is not set, the router also accepts a packet whose sequence
+number equals the sequence number of the last accepted packet.
+
+The option applies to packets that use MD5 authentication. Configure the
+authentication with
+{cfgcmd}`set protocols ospf interface <interface> authentication md5 key-id <id> md5-key <text>`.
 ```
 
+Example:
 
-```{cfgcmd} set protocols ospf default-information originate [always] [metric \<number\>] [metric-type \<1|2\>] [route-map \<name\>]
-
-Originate an AS-External (type-5) LSA describing a default route into all
-external-routing capable areas, of the specified metric and metric type.
-If the {cfgcmd}`always` keyword is given then the default is always
-advertised, even when there is no default present in the routing table.
-The argument {cfgcmd}`route-map` specifies to advertise the default route
-if the route map is satisfied.
+```none
+set protocols ospf compatible rfc7474
 ```
 
+```{cfgcmd} set protocols ospf default-information originate [always] [metric \<0-16777214\>] [metric-type \<1|2\>] [route-map \<name\>]
 
-```{cfgcmd} set protocols ospf distance global \<distance\>
+**Advertise a default route into OSPF.**
 
-This command change distance value of OSPF globally.
-The distance range is 1 to 255.
+The router advertises the default route, `0.0.0.0/0`, to other OSPF routers as
+an external route. Routers can install this route and use it for destinations
+without a more specific route. Without `always`, the router advertises the
+default route only when its routing table contains a default route.
+
+- `metric <0-16777214>`: The metric of the default route. When no metric is
+  configured, the metric is 10, or 1 with `always`.
+- `metric-type <1|2>`: The OSPF external metric type of the default route. The
+  default is 2.
+
+  When multiple routers advertise a default route, the metric type determines
+  how OSPF routers use the metric and the shortest-path cost to the advertising
+  router to select the default route. Default routes with the metric of type 1
+  always take precedence over default routes with the metric of type 2. Default
+  routes with the metric of the same type are compared as follows:
+
+  - `1`: Routers compare the sum of the metric and the shortest-path cost.
+  - `2`: Routers compare the metric first and use the shortest-path cost only to
+    select between default routes with the same metric.
+
+- `route-map <name>`: The router advertises the default route only when the
+  route map permits at least one route that the router redistributes into OSPF.
+  The route map must exist. Otherwise, the commit fails.
 ```
 
+Example:
 
-```{cfgcmd} set protocols ospf distance ospf \<external|inter-area|intra-area\> \<distance\>
-
-This command change distance value of OSPF. The arguments are the distance
-values for external routes, inter-area routes and intra-area routes
-respectively. The distance range is 1 to 255.
-
-:::{note}
-Routes with a distance of 255 are effectively disabled and not
-installed into the kernel.
-:::
+```none
+set protocols ospf default-information originate always
+set protocols ospf default-information originate metric 100
 ```
 
+```{cfgcmd} set protocols ospf distance global \<1-255\>
 
-```{cfgcmd} set protocols ospf log-adjacency-changes [detail]
+**Configure the administrative distance of OSPF routes.**
 
-This command allows to log changes in adjacency. With the optional
-{cfgcmd}`detail` argument, all changes in adjacency status are shown.
-Without {cfgcmd}`detail`, only changes to full or regressions are shown.
+If the routing table contains multiple routes to the same destination, the
+router uses the route with the lowest administrative distance.
+
+By default, the distance of OSPF routes is 110.
+
+A distance configured for a specific route type with
+{cfgcmd}`set protocols ospf distance ospf <external|inter-area|intra-area> <1-255>`
+takes precedence over `distance global`.
 ```
 
+Example:
 
-```{cfgcmd} set protocols ospf max-metric router-lsa \<administrative|on-shutdown <seconds\>|on-startup \<seconds\>>
-
-This enables {rfc}`3137` support, where the OSPF process describes its
-transit links in its router-LSA as having infinite distance so that other
-routers will avoid calculating transit paths through the router while
-still being able to reach networks through the router.
-
-This support may be enabled administratively (and indefinitely) with the
-{cfgcmd}`administrative` command. It may also be enabled conditionally.
-Conditional enabling of max-metric router-lsas can be for a period of
-seconds after startup with the {cfgcmd}`on-startup <seconds>` command
-and/or for a period of seconds prior to shutdown with the
-{cfgcmd}`on-shutdown <seconds>` command. The time range is 5 to 86400.
+```none
+set protocols ospf distance global 100
 ```
 
+````{cfgcmd} set protocols ospf distance ospf \<external|inter-area|intra-area\> \<1-255\>
+
+**Configure the administrative distance of the specified OSPF route type.**
+
+If the routing table contains multiple routes to the same destination, the
+router uses the route with the lowest administrative distance.
+
+The route type is one of the following:
+
+- `intra-area`: Routes to the destinations in an area of the router.
+- `inter-area`: Routes to the destinations in other areas.
+- `external`: Routes to the destinations outside OSPF, which other routers
+  redistribute into OSPF.
+
+Repeat the command to configure the distance of multiple route types.
+
+The route types without a configured distance use the distance that
+{cfgcmd}`set protocols ospf distance global <1-255>` sets or, when not set, the
+default distance 110.
+````
+
+Example:
+
+````none
+set protocols ospf distance ospf external 150
+````
+
+````{cfgcmd} set protocols ospf log-adjacency-changes [detail]
+
+**Log state changes of the router's OSPF neighbors.**
+
+Without `detail`, the router logs a state change of a neighbor when the neighbor
+reaches the Full state or returns to an earlier state.
+
+With `detail`, the router logs all state changes of a neighbor.
+````
+
+Example:
+
+````none
+set protocols ospf log-adjacency-changes detail
+````
+
+````{cfgcmd} set protocols ospf max-metric router-lsa \<administrative|on-shutdown \<seconds\>|on-startup \<seconds\>\>
+
+**Advertise the router as a stub router.**
+
+A stub router advertises the maximum cost, 65535, for the interfaces through
+which it connects to other routers. Other routers then prefer the paths that
+do not go through this router. Networks attached to the router keep their
+normal cost.
+
+The argument selects when the router advertises itself as a stub router:
+
+- `administrative`: The router advertises itself as a stub router for as long as
+  this option is configured.
+
+- `on-startup <5-86400>`: The router advertises itself as a stub router for the
+  specified number of seconds after OSPF starts, and then advertises the normal
+  costs.
+
+- `on-shutdown <5-100>`: When OSPF shuts down, the router first advertises
+  itself as a stub router and stops OSPF after the specified number of seconds.
+````
+
+Example:
+
+````none
+set protocols ospf max-metric router-lsa on-startup 300
+````
 
 ```{cfgcmd} set protocols ospf parameters abr-type \<cisco|ibm|shortcut|standard\>
 
-This command selects ABR model. OSPF router supports four ABR models:
+**Select the router's ABR model.**
 
-**cisco** – a router will be considered as ABR if it has several configured
-links to the networks in different areas one of which is a backbone area.
-Moreover, the link to the backbone area should be active (working).
-**ibm** – identical to "cisco" model but in this case a backbone area link
-may not be active.
-**standard** – router has several active links to different areas.
-**shortcut** – identical to "standard" but in this model a router is
-allowed to use a connected areas topology without involving a backbone
-area for inter-area connections.
+The model determines when the router acts as an ABR and from which areas the
+router takes the information about networks in other areas. The default is
+`cisco`. {rfc}`3509` describes the `cisco` and `ibm` models.
 
-Detailed information about "cisco" and "ibm" models differences can be
-found in {rfc}`3509`. A "shortcut" model allows ABR to create routes
-between areas based on the topology of the areas connected to this router
-but not using a backbone area in case if non-backbone route will be
-cheaper. For more information about "shortcut" model,
-see ospf-shortcut-abr-02.txt
+- `cisco`: The router acts as an ABR when it has interfaces in more than one
+  area and an operational interface in the backbone area. The router takes the
+  information from the backbone area and from the transit areas. When the
+  backbone area has no fully adjacent neighbor, the router takes the information
+  from all areas.
+
+- `ibm`: The router acts as an ABR when it has operational interfaces in more
+  than one area and an interface in the backbone area. The router takes the
+  information in the same way as with `cisco`.
+- `standard`: The router acts as an ABR when it has operational interfaces in
+  more than one area. The router takes the information from the backbone area
+  and from the transit areas.
+- `shortcut`: The router acts as an ABR in the same cases as with `standard`.
+  The router takes the information from the backbone area when the backbone area
+  has a fully adjacent neighbor, from the transit areas, and from other
+  areas depending on the shortcut mode that
+  {cfgcmd}`set protocols ospf area <number> shortcut <default|disable|enable>`
+  sets:
+
+  - `default`: From the specified area only if the router has no backbone area.
+  - `enable`: From the specified area if the router has no backbone area, or if
+    all routers in the specified area advertise shortcut capability.
+  - `disable`: Never.
 ```
 
+Example:
 
-```{cfgcmd} set protocols ospf interface \<interface\> passive [disable]
-
-This command specifies interface as passive. Passive interface advertises
-its address, but does not run the OSPF protocol (adjacencies are not formed
-and hello packets are not generated).
-
-The optional disable option allows to exclude interface from passive state.
-This command is used if the command {cfgcmd}`passive-interface default` was
-configured.
+```none
+set protocols ospf parameters abr-type standard
 ```
 
+````{cfgcmd} set protocols ospf passive-interface default
 
-```{cfgcmd} set protocols ospf passive-interface default
+**Configure all interfaces as passive.**
 
-This command specifies all interfaces as passive by default. Because this
-command changes the configuration logic to a default passive; therefore,
-interfaces where router adjacencies are expected need to be configured
-with the {cfgcmd}`passive-interface-exclude` command.
-```
+A passive interface does not send OSPF Hello packets and ignores OSPF
+packets that it receives. The router forms no adjacency with other routers
+through a passive interface. The router still advertises the interface's network
+in OSPF.
+````
 
+Example:
+
+````none
+set protocols ospf passive-interface default
+````
+
+````{cfgcmd} set protocols ospf interface \<interface\> passive [disable]
+
+**Configure the specified interface as passive.**
+
+With `disable`, the interface is active even when all interfaces are configured
+as passive with {cfgcmd}`set protocols ospf passive-interface default`.
+````
+
+Example:
+
+````none
+set protocols ospf interface eth1 passive
+````
 
 ```{cfgcmd} set protocols ospf maximum-paths \<1-64\>
 
-Use this command to control the maximum number of equal cost paths to reach
-a specific destination. The upper limit may differ if you change the value
-of MULTIPATH_NUM during compilation. The default is MULTIPATH_NUM (64).
+**Configure the maximum number of equal-cost paths that the router installs for
+a destination.**
+
+When several paths to a destination have the same lowest cost, the router can
+install up to this number of them in the routing table and distribute traffic
+among them. This is called {abbr}`ECMP (Equal-Cost Multipath)`.
 ```
 
+Example:
 
-```{cfgcmd} set protocols ospf refresh timers \<seconds\>
-
-The router automatically updates link-state information with its neighbors.
-Only an obsolete information is updated which age has exceeded a specific
-threshold. This parameter changes a threshold value, which by default is
-1800 seconds (half an hour). The value is applied to the whole OSPF router.
-The timer range is 10 to 1800.
+```none
+set protocols ospf maximum-paths 8
 ```
 
+````{cfgcmd} set protocols ospf refresh timers \<10-1800\>
 
-```{cfgcmd} set protocols ospf timers throttle spf \<delay|initial-holdtime|max-holdtime\> \<seconds\>
+**Configure how often the router runs the LSA refresh process.**
 
-This command sets the initial delay, the initial-holdtime and the
-maximum-holdtime between when SPF is calculated and the event which
-triggered the calculation. The times are specified in milliseconds and must
-be in the range of 0 to 600000 milliseconds. {cfgcmd}`delay` sets the
-initial SPF schedule delay in milliseconds. The default value is 200 ms.
-{cfgcmd}`initial-holdtime` sets the minimum hold time between two
-consecutive SPF calculations. The default value is 1000 ms.
-{cfgcmd}`max-holdtime` sets the maximum wait time between two
-consecutive SPF calculations. The default value is 10000 ms.
+The router refreshes each LSA it originates at intervals of at most 30 minutes.
+Each run of the process refreshes only LSAs that reach 30 minutes between
+the previous run and this run.
+
+For example, with 10 seconds, the router runs the process every 10 seconds. In
+each run, the process refreshes LSAs that reach 30 minutes during the
+previous 10 seconds.
+
+The value is in seconds. The specified number of seconds is rounded down to a
+multiple of 10.
+
+The default is 10 seconds.
+````
+
+Example:
+
+```none
+set protocols ospf refresh timers 30
 ```
 
+````{cfgcmd} set protocols ospf timers throttle spf \<delay|initial-holdtime|max-holdtime\> \<0-600000\>
+
+**Configure the delay and the hold times of the SPF recalculation.**
+
+The router recalculates the shortest paths when LSAs in its
+{abbr}`LSDB (Link-State Database)` change, for example, after a link goes up or
+down or an interface cost changes. The delay and the hold times limit how often
+the router recalculates the shortest paths. Each value is in milliseconds.
+Repeat the command to configure more than one value.
+
+- `delay`: The time between a change of the LSDB and the start of the
+  recalculation. Any additional changes arriving during this time are included
+  in the same recalculation. The default is 200.
+- `initial-holdtime`: The minimum time between two consecutive recalculations.
+  When changes keep arriving, the minimum time increases by `initial-holdtime`
+  for each change, up to `max-holdtime`. After a period without changes that is
+  longer than the current minimum time, the minimum time returns to
+  `initial-holdtime`. The default is 1000.
+- `max-holdtime`: The maximum value up to which the minimum time between two
+  consecutive recalculations increases. The default is 10000.
+````
+
+Example:
+
+````none
+set protocols ospf timers throttle spf delay 100
+````
 
 ```{cfgcmd} set protocols ospf ldp-sync
 
-This command will enable IGP-LDP synchronization globally for OSPF. This
-requires for LDP to be functional. This is described in {rfc}`5443`. By
-default all interfaces operational in OSPF are enabled for synchronization.
-Loopbacks are exempt.
+**Enable the synchronization between OSPF and
+{abbr}`LDP (Label Distribution Protocol)` on all interfaces that run OSPF.**
+
+OSPF may start to send traffic through an interface before LDP has learned the
+labels from the neighbor on that interface. This traffic may be lost. With
+synchronization, the router sets the OSPF cost of the interface to the maximum,
+65535, until LDP reports that it has learned all labels from the neighbor. Then
+the router restores the configured cost. Until then, the router uses the
+interface only when no other path has a lower total cost.
+
+The router does not apply the synchronization to loopback interfaces.
 ```
 
+Example:
 
-```{cfgcmd} set protocols ospf ldp-sync holddown \<seconds\>
-
-This command will change the hold down value globally for IGP-LDP
-synchronization during convergence/interface flap events.
+```none
+set protocols ospf ldp-sync
 ```
 
+````{cfgcmd} set protocols ospf ldp-sync holddown \<0-10000\>
 
-```{cfgcmd} set protocols ospf capability opaque
+**Configure the maximum time that the router keeps the maximum cost, 65535, of
+an interface while it waits for LDP to report that it has learned all labels.**
 
-ospfd supports Opaque LSA {rfc}`2370` as partial support for MPLS Traffic
-Engineering LSAs. The opaque-lsa capability must be enabled in the
-configuration.
+The value is in seconds. When the specified number of seconds has passed without
+this report, the router restores the configured cost of the interface. Without
+this command or with the value 0, the router keeps the maximum cost of the
+interface until LDP reports that it has learned all labels.
 
-An alternate command could be "mpls-te on" (Traffic Engineering)
+A holddown configured on an interface with
+{cfgcmd}`set protocols ospf interface <interface> ldp-sync holddown <seconds>`
+overrides this value for that interface.
+````
 
-:::{note}
-FRR offers only partial support for some of the routing
-protocol extensions that are used with MPLS-TE; it does not
-support a complete RSVP-TE solution.
-:::
+Example:
+
+```none
+set protocols ospf ldp-sync holddown 60
 ```
 
-#### Area Configuration
+````{cfgcmd} set protocols ospf capability opaque
+
+**Enable the router to exchange opaque LSAs with its neighbors.**
+
+An opaque LSA carries information for OSPF extensions. The router advertises its
+support of opaque LSAs to its neighbors and sends opaque LSAs only to the
+neighbors that advertise their support too.
+
+Changing this setting on a running router restarts the exchange of the link
+state databases with all neighbors.
+
+The command works only in the default VRF. In another VRF, the commit fails.
+````
+
+Example:
+
+````none
+set protocols ospf capability opaque
+````
+
+````{cfgcmd} set protocols ospf mpls-te enable
+
+**Enable the {abbr}`TE (Traffic Engineering)` extension of OSPF.**
+
+The router advertises the TE parameters of its interfaces in opaque LSAs. It
+also builds a TE database from the opaque LSAs that it receives. Other
+routers and applications use this database to calculate the paths for
+{abbr}`MPLS-TE (Multiprotocol Label Switching Traffic Engineering)`.
+
+To enable the router to exchange opaque LSAs, use
+{cfgcmd}`set protocols ospf capability opaque`.
+
+The command works only in the default VRF.
+````
+
+Example:
+
+````none
+set protocols ospf mpls-te enable
+````
+
+````{cfgcmd} set protocols ospf mpls-te router-address \<A.B.C.D\>
+
+**Configure the router's stable IP address advertised in the
+{abbr}`TE (Traffic Engineering)` extension of OSPF.**
+
+The router advertises this address in its TE opaque LSAs only when the TE
+extension is enabled with {cfgcmd}`set protocols ospf mpls-te enable`. The
+default is `0.0.0.0`.
+
+When you change the address, the router originates its TE opaque LSAs again.
+````
+
+Example:
+
+````none
+set protocols ospf mpls-te router-address 192.0.2.1
+````
+
+#### Area configuration
+
+```{cfgcmd} set protocols ospf area \<number\> area-type normal
+
+**Configure the specified area as a normal area.**
+
+This is the default area type, so the command does not change the router's
+behavior. Other area types are `stub` and `nssa`.
+
+Configure only one area type for an area. The commit shows a warning when you
+configure more than one area type for the same area.
+````
+
+Example:
+
+````none
+set protocols ospf area 1 area-type normal
+````
 
 ```{cfgcmd} set protocols ospf area \<number\> area-type stub
 
-This command specifies the area to be a Stub Area. That is, an area where
-no router originates routes external to OSPF and hence an area where all
-external routes are via the ABR(s). Hence, ABRs for such an area do not
-need to pass AS-External LSAs (type-5) or ASBR-Summary LSAs (type-4) into
-the area. They need only pass Network-Summary (type-3) LSAs into such an
-area, along with a default-route summary.
+**Configure the specified area as a stub area.**
+
+Routers in a stub area do not receive external routes. Instead, ABRs advertise a
+default route into the area, and the routers use it to reach external
+destinations. ABRs still pass the summaries of the networks of other areas into
+the area.
+
+All routers in the area must be configured as stub. A router forms no adjacency
+with a router that is configured with a different area type for the same area.
+
+Do not configure the backbone area 0 as a stub area, and configure one area type
+per area. Otherwise, the commit shows a warning.
 ```
 
+Example:
 
-```{cfgcmd} set protocols ospf area \<number\> area-type stub no-summary
-
-This command specifies the area to be a Totally Stub Area. In addition to
-stub area limitations this area type prevents an ABR from injecting
-Network-Summary (type-3) LSAs into the specified stub area. Only default
-summary route is allowed.
+```none
+set protocols ospf area 1 area-type stub
 ```
 
+````{cfgcmd} set protocols ospf area \<number\> area-type stub no-summary
 
-```{cfgcmd} set protocols ospf area \<number\> area-type stub default-cost \<number\>
+**Configure the specified area as a stub area that does not receive the
+summaries of the networks of other areas.**
 
-This command sets the cost of default-summary LSAs announced to stubby
-areas. The cost range is 0 to 16777215.
-```
+Routers in the area receive neither external routes nor the summaries of the
+networks of other areas. Instead, ABRs advertise only a default route into the
+area, and the routers use it to reach all destinations outside the area.
 
+Configure this option on the ABRs of the area. Other routers in the area
+need only `area-type stub`.
+````
 
-```{cfgcmd} set protocols ospf area \<number\> area-type nssa
+Example:
 
-This command specifies the area to be a Not So Stubby Area. External
-routing information is imported into an NSSA in Type-7 LSAs. Type-7 LSAs
-are similar to Type-5 AS-external LSAs, except that they can only be
-flooded into the NSSA. In order to further propagate the NSSA external
-information, the Type-7 LSA must be translated to a Type-5 AS-external-LSA
-by the NSSA ABR.
-```
+````none
+set protocols ospf area 1 area-type stub no-summary
+````
 
+````{cfgcmd} set protocols ospf area \<number\> area-type stub default-cost \<0-16777215\>
 
-```{cfgcmd} set protocols ospf area \<number\> area-type nssa no-summary
+**Configure the cost of the default route that ABRs advertise into the specified
+stub area.**
 
-This command specifies the area to be a NSSA Totally Stub Area. ABRs for
-such an area do not need to pass Network-Summary (type-3) LSAs (except the
-default summary route), ASBR-Summary LSAs (type-4) and AS-External LSAs
-(type-5) into the area. But Type-7 LSAs that convert to Type-5 at the NSSA
-ABR are allowed.
-```
+The default cost is 1.
+````
 
+Example:
 
-```{cfgcmd} set protocols ospf area \<number\> area-type nssa default-cost \<number\>
+````none
+set protocols ospf area 1 area-type stub default-cost 10
+````
 
-This command sets the default cost of LSAs announced to NSSA areas.
-The cost range is 0 to 16777215.
-```
+````{cfgcmd} set protocols ospf area \<number\> area-type nssa
 
+**Configure the specified area as a {abbr}`NSSA (Not-So-Stubby Area)`.**
 
-```{cfgcmd} set protocols ospf area \<number\> area-type nssa translate \<always|candidate|never\>
+Routers in an NSSA receive external routes only from ASBRs within the same NSSA.
+A translator, an ABR of the NSSA, advertises these external routes to other
+areas, except stub areas and other NSSAs. By default, NSSA ABRs elect
+one translator. The command
+{cfgcmd}`set protocols ospf area <number> area-type nssa translate <always|candidate|never>`
+changes the role of an ABR.
 
-Specifies whether this NSSA border router will unconditionally translate
-Type-7 LSAs into Type-5 LSAs. When role is Always, Type-7 LSAs are
-translated into Type-5 LSAs regardless of the translator state of other
-NSSA border routers. When role is Candidate, this router participates in
-the translator election to determine if it will perform the translations
-duties. When role is Never, this router will never translate Type-7 LSAs
-into Type-5 LSAs.
-```
+NSSA ABRs also advertise into the NSSA the summaries of the networks
+of other areas and a default route, which the routers use to reach all other
+external destinations.
 
+All routers in the area must be configured as NSSA.
 
-```{cfgcmd} set protocols ospf area \<number\> authentication plaintext-password
+Do not configure the backbone area 0 as an NSSA, and configure one area type per
+area. Otherwise, the commit shows a warning.
+````
 
-This command specifies that simple password authentication should be used
-for the given area. The password must also be configured on a per-interface
-basis.
-```
+Example:
 
+````none
+set protocols ospf area 1 area-type nssa
+````
 
-```{cfgcmd} set protocols ospf area \<number\> authentication md5
+````{cfgcmd} set protocols ospf area \<number\> area-type nssa no-summary
 
-This command specify that OSPF packets must be authenticated with MD5 HMACs
-within the given area. Keying material must also be configured on a
-per-interface basis.
-```
+**Configure the specified area as an NSSA that does not receive the summaries of
+the networks of other areas.**
 
+Routers in the area receive external routes only from ASBRs within the area. A
+translator, an ABR of the area, advertises these external routes to other
+areas, except stub areas and other NSSAs. By default, the ABRs of the area elect
+one translator. The command
+{cfgcmd}`set protocols ospf area <number> area-type nssa translate <always|candidate|never>`
+changes the role of an ABR.
 
-```{cfgcmd} set protocols ospf area \<number\> range \<A.B.C.D/M\> [cost \<number\>]
+The ABRs of the area advertise into it only a default route, which the routers
+use to reach all destinations outside the area.
 
-This command summarizes intra area paths from specified area into one
-summary-LSA (Type-3) announced to other areas. This command can be used
-only in ABR and ONLY router-LSAs (Type-1) and network-LSAs (Type-2)
-(i.e. LSAs with scope area) can be summarized. AS-external-LSAs (Type-5)
-can’t be summarized - their scope is AS. The optional argument
-{cfgcmd}`cost` specifies the aggregated link metric. The metric range is 0
-to 16777215.
-```
+Configure this option on the ABRs of the area. Other routers in the area
+need only `area-type nssa`.
 
+All routers in the area must be configured as NSSA.
 
-```{cfgcmd} set protocols ospf area \<number\> range \<A.B.C.D/M\> not-advertise
+Do not configure the backbone area 0 as an NSSA, and configure one area type per
+area. Otherwise, the commit shows a warning.
+````
 
-This command instead of summarizing intra area paths filter them - i.e.
-intra area paths from this range are not advertised into other areas.
-This command makes sense in ABR only.
-```
+Example:
 
+````none
+set protocols ospf area 1 area-type nssa no-summary
+````
 
-```{cfgcmd} set protocols ospf area \<number\> export-list \<acl_number\>
+````{cfgcmd} set protocols ospf area \<number\> area-type nssa default-cost \<0-16777215\>
 
-Filter Type-3 summary-LSAs announced to other areas originated from
-intra- area paths from specified area.
-This command makes sense in ABR only.
-```
+**Configure the cost of the default route that ABRs advertise into the specified
+NSSA.**
 
+The default cost is 1.
+````
 
-```{cfgcmd} set protocols ospf area \<number\> import-list \<acl_number\>
+Example:
 
-Same as export-list, but it applies to paths announced into specified
-area as Type-3 summary-LSAs.
-This command makes sense in ABR only.
-```
+````none
+set protocols ospf area 1 area-type nssa default-cost 10
+````
 
+````{cfgcmd} set protocols ospf area \<number\> area-type nssa translate \<always|candidate|never\>
 
-```{cfgcmd} set protocols ospf area \<number\> range \<A.B.C.D/M\> substitute \<E.F.G.H/M\>
+**Configure whether the ABR is a translator of the specified NSSA.**
 
-One Type-3 summary-LSA with routing info <E.F.G.H/M> is announced into
-backbone area if defined area contains at least one intra-area network
-(i.e. described with router-LSA or network-LSA) from range <A.B.C.D/M>.
-This command makes sense in ABR only.
-```
+A translator, an ABR of the NSSA, advertises the external routes of the NSSA to
+other areas, except stub areas and other NSSAs. Configure this option on the
+ABRs of the area. The default is `candidate`.
 
+- `always`: The ABR is a translator. The ABRs configured as `candidate` do not
+  become translators. When multiple ABRs are configured as `always`, all of them
+  are translators.
+- `candidate`: The ABR takes part in the election of the translator, and only
+  the elected ABR is a translator.
+- `never`: The ABR is not a translator.
+````
 
-```{cfgcmd} set protocols ospf area \<number\> shortcut \<default|disable|enable\>
+Example:
 
-This parameter allows to "shortcut" routes (non-backbone) for inter-area
-routes. There are three modes available for routes shortcutting:
+````none
+set protocols ospf area 1 area-type nssa translate always
+````
 
-**default** –  this area will be used for shortcutting only if ABR does not
-have a link to the backbone area or this link was lost.
-**enable** – the area will be used for shortcutting every time the route
-that goes through it is cheaper.
-**disable** – this area is never used by ABR for routes shortcutting.
-```
+````{cfgcmd} set protocols ospf area \<number\> authentication plaintext-password
 
+**Enable plain text password authentication on the interfaces in the specified
+area.**
+
+Each interface sends its password in OSPF packets without encryption, and
+accepts only OSPF packets that carry this password. Configure the password
+on each interface with
+{cfgcmd}`set protocols ospf interface <interface> authentication plaintext-password <text>`.
+````
+
+Example:
+
+````none
+set protocols ospf area 0 authentication plaintext-password
+````
+
+````{cfgcmd} set protocols ospf area \<number\> authentication md5
+
+**Enable MD5 authentication on the interfaces in the specified area.**
+
+Each interface sends a digest calculated from its key in OSPF packets
+instead of the key, and accepts only OSPF packets that carry a valid digest.
+Configure the key on each interface with
+{cfgcmd}`set protocols ospf interface <interface> authentication md5 key-id <id> md5-key <text>`.
+````
+
+Example:
+
+````none
+set protocols ospf area 0 authentication md5
+````
+
+````{cfgcmd} set protocols ospf area \<number\> range \<A.B.C.D/M\> [cost \<0-16777215\>]
+
+**Advertise a single summary for networks that belong to the specified area
+and are within the specified prefix.**
+
+An ABR advertises this summary to other areas instead of the summaries of
+the individual networks. The ABR advertises the summary only while the area has
+at least one network within the prefix.
+
+`cost`: The cost of the summary. Without it, the cost is the highest cost of the
+networks within the prefix.
+
+Use this command on the ABRs of the area.
+````
+
+Example:
+
+````none
+set protocols ospf area 1 range 192.0.2.0/24
+````
+
+````{cfgcmd} set protocols ospf area \<number\> range \<A.B.C.D/M\> not-advertise
+
+**Do not advertise networks that belong to the specified area and are within
+the specified prefix to other areas.**
+
+The ABR advertises neither a summary nor the individual networks.
+
+Use this command on ABRs of the area to hide networks from other
+areas.
+````
+
+Example:
+
+````none
+set protocols ospf area 1 range 192.0.2.0/24 not-advertise
+````
+
+````{cfgcmd} set protocols ospf area \<number\> export-list \<acl_number\>
+
+**Advertise networks from the specified area into other areas only if the access
+list permits them.**
+
+The access list must exist. Otherwise, the commit fails.
+
+Use this command on the ABRs of the area.
+````
+
+Example:
+
+````none
+set protocols ospf area 1 export-list 10
+````
+
+````{cfgcmd} set protocols ospf area \<number\> import-list \<acl_number\>
+
+**Advertise networks from other areas into the specified area only if the access
+list permits them.**
+
+The access list must exist. Otherwise, the commit fails.
+
+Use this command on the ABRs of the area.
+````
+
+Example:
+
+````none
+set protocols ospf area 1 import-list 10
+````
+
+````{cfgcmd} set protocols ospf area \<number\> range \<A.B.C.D/M\> substitute \<E.F.G.H/M\>
+
+**Advertise the summary for networks that belong to the specified area and
+are within the specified prefix `A.B.C.D/M` under the substitute prefix
+`E.F.G.H/M`.**
+
+The ABR advertises the summary to other areas only while the area has at
+least one network within the specified prefix `A.B.C.D/M`.
+
+Use this command on the ABRs of the area.
+````
+
+Example:
+
+````none
+set protocols ospf area 1 range 192.0.2.0/24 substitute 198.51.100.0/24
+````
+
+````{cfgcmd} set protocols ospf area \<number\> shortcut \<default|disable|enable\>
+
+**Configure whether the router takes the information about the networks of other
+areas from the specified area.**
+
+The command has an effect only when the ABR type of the router is `shortcut`,
+which you configure with
+{cfgcmd}`set protocols ospf parameters abr-type shortcut`.
+
+- `default`: The router takes the information from the specified area only if no
+  backbone area is configured on the router.
+
+- `enable`: The router takes the information from the specified area if no
+  backbone area is configured on the router, or if all routers in the area
+  advertise shortcut capability.
+
+- `disable`: The router does not take the information from the specified area.
+
+The router always takes the information from the transit areas, regardless of
+this option. Without this command, the area uses the mode `default`.
+````
+
+Example:
+
+````none
+set protocols ospf area 1 shortcut enable
+````
 
 ```{cfgcmd} set protocols ospf area \<number\> virtual-link \<A.B.C.D\>
 
-Provides a backbone area coherence by virtual link establishment.
+**Configure a virtual link through the specified area between the router and the
+ABR with the router ID `A.B.C.D`.**
 
-In general, OSPF protocol requires a backbone area (area 0) to be coherent
-and fully connected. I.e. any backbone area router must have a route to any
-other backbone area router. Moreover, every ABR must have a link to
-backbone area. However, it is not always possible to have a physical link
-to a backbone area. In this case between two ABR (one of them has a link to
-the backbone area) in the area (not stub area) a virtual link is organized.
+The specified area cannot be the backbone area, a stub area, or an NSSA.
 
-\<number\> – area identifier through which a virtual link goes.
-\<A.B.C.D\> – ABR router-id with which a virtual link is established. Virtual
-link must be configured on both routers.
+Use this command on both ends of the virtual link, each with the router ID of
+the other end.
+````
 
-Formally, a virtual link looks like a point-to-point network connecting two
-ABR from one area one of which physically connected to a backbone area.
-This pseudo-network is considered to belong to a backbone area.
-```
+Example:
 
-#### Interface Configuration
+````none
+set protocols ospf area 1 virtual-link 192.0.2.2
+````
 
-```{cfgcmd} set protocols ospf interface \<interface\> area \<x.x.x.x | x\>
+```{cfgcmd} set protocols ospf area \<number\> virtual-link \<A.B.C.D\> authentication plaintext-password \<text\>
 
-   Enable ospf on an interface and set associated area.
+**Authenticate OSPF packets exchanged over the virtual link with a plain
+text password.**
 
-   If you have a lot of interfaces, and/or a lot of subnets, then enabling
-   OSPF via this command may result in a slight performance improvement.
-```
+The password must be 1 to 8 characters and cannot contain spaces.
 
+The router sends the password to the ABR with the router ID `A.B.C.D` in the
+OSPF packets without encryption, and accepts only OSPF packets from the ABR
+that carry this password.
 
-```{cfgcmd} set protocols ospf interface \<interface\> authentication plaintext-password \<text\>
+Configure the same password on the ABR.
+````
 
-This command sets OSPF authentication key to a simple password. After
-setting, all OSPF packets are authenticated. Key has length up to 8 chars.
+Example:
 
-Simple text password authentication is insecure and deprecated in favour of
-MD5 HMAC authentication.
-```
+````none
+set protocols ospf area 1 virtual-link 192.0.2.2 authentication plaintext-password secret
+````
 
+```{cfgcmd} set protocols ospf area \<number\> virtual-link \<A.B.C.D\> authentication md5 key-id \<id\> md5-key \<text\>
 
-```{cfgcmd} set protocols ospf interface \<interface\> authentication md5 key-id \<id\> md5-key \<text\>
+**Authenticate OSPF packets exchanged over the virtual link with MD5.**
 
-This command specifys that MD5 HMAC authentication must be used on this
-interface. It sets OSPF authentication key to a cryptographic password.
-Key-id identifies secret key used to create the message digest. This ID
-is part of the protocol and must be consistent across routers on a link.
-The key can be long up to 16 chars (larger strings will be truncated),
-and is associated with the given key-id.
-```
+The key ID must be a number from 1 to 255, and the key must be 1 to 16
+characters without spaces.
 
+The router sends a digest calculated from the key to the ABR with the router ID
+`A.B.C.D` in OSPF packets instead of the key, and accepts only OSPF
+packets from the ABR that carry a valid digest.
 
-```{cfgcmd} set protocols ospf interface \<interface\> bandwidth \<number\>
+The key takes effect only when the backbone area uses MD5 authentication
+(`set protocols ospf area 0 authentication md5`).
 
-This command sets the interface bandwidth for cost calculations, where
-bandwidth can be in range from 1 to 100000, specified in Mbits/s.
-```
+Configure the same key ID and key on the ABR.
+````
 
+Example:
 
-```{cfgcmd} set protocols ospf interface \<interface\> cost \<number\>
+````none
+set protocols ospf area 1 virtual-link 192.0.2.2 authentication md5 key-id 1 md5-key secret
+````
 
-This command sets link cost for the specified interface. The cost value is
-set to router-LSA’s metric field and used for SPF calculation. The cost
-range is 1 to 65535.
-```
+````{cfgcmd} set protocols ospf area \<number\> virtual-link \<A.B.C.D\> authentication null
 
+**Disable the authentication of OSPF packets exchanged over the virtual
+link.**
 
-```{cfgcmd} set protocols ospf interface \<interface\> dead-interval \<number\>
+The router sends OSPF packets to the ABR with the router ID `A.B.C.D` without
+authentication and accepts only OSPF packets from the ABR that carry no
+authentication.
 
-Set number of seconds for router Dead Interval timer value used for Wait
-Timer and Inactivity Timer. This value must be the same for all routers
-attached to a common network. The default value is 40 seconds. The
-interval range is 1 to 65535.
-```
+Configure the same on the ABR.
+````
 
+Example:
 
-```{cfgcmd} set protocols ospf interface \<interface\> hello-multiplier \<number\>
+````none
+set protocols ospf area 1 virtual-link 192.0.2.2 authentication null
+````
 
-The hello-multiplier specifies how many Hellos to send per second, from 1
-(every second) to 10 (every 100ms). Thus one can have 1s convergence time
-for OSPF. If this form is specified, then the hello-interval advertised in
-Hello packets is set to 0 and the hello-interval on received Hello packets
-is not checked, thus the hello-multiplier need NOT be the same across
-multiple routers on a common link.
-```
+````{cfgcmd} set protocols ospf area \<number\> virtual-link \<A.B.C.D\> hello-interval \<1-65535\>
 
+**Configure the interval in seconds between Hello packets that the router
+sends to the ABR with the router ID `A.B.C.D` over the virtual link.**
 
-```{cfgcmd} set protocols ospf interface \<interface\> hello-interval \<number\>
+The default is 10. Configure the same interval on the ABR. The router drops the
+Hello packets from the ABR with a different interval.
+````
 
-Set number of seconds for Hello Interval timer value. Setting this value,
-Hello packet will be sent every timer value seconds on the specified
-interface. This value must be the same for all routers attached to a
-common network. The default value is 10 seconds. The interval range is 1
-to 65535.
-```
+Example:
 
+````none
+set protocols ospf area 1 virtual-link 192.0.2.2 hello-interval 5
+````
 
-```{cfgcmd} set protocols ospf interface \<interface\> bfd
+````{cfgcmd} set protocols ospf area \<number\> virtual-link \<A.B.C.D\> dead-interval \<1-65535\>
 
-This command enables {abbr}`BFD (Bidirectional Forwarding Detection)` on
-this OSPF link interface.
-```
+**Configure the interval in seconds without Hello packets after which the router
+declares the ABR with the router ID `A.B.C.D` dead.**
 
+The default is 40. Configure the same interval on the ABR. The router drops the
+Hello packets from the ABR with a different interval.
+````
 
-```{cfgcmd} set protocols ospf interface \<interface\> mtu-ignore
+Example:
 
-This command disables check of the MTU value in the OSPF DBD packets. Thus,
-use of this command allows the OSPF adjacency to reach the FULL state even
-though there is an interface MTU mismatch between two OSPF routers.
-```
+````none
+set protocols ospf area 1 virtual-link 192.0.2.2 dead-interval 20
+````
 
+````{cfgcmd} set protocols ospf area \<number\> virtual-link \<A.B.C.D\> retransmit-interval \<1-65535\>
 
-```{cfgcmd} set protocols ospf interface \<interface\> network \<type\>
+**Configure the interval in seconds after which the router retransmits an LSA
+that the ABR with the router ID `A.B.C.D` has not acknowledged.**
 
-This command allows to specify the distribution type for the network
-connected to this interface:
+The default is 5.
+````
 
-**broadcast** – broadcast IP addresses distribution.
-**non-broadcast** – address distribution in NBMA networks topology.
-**point-to-multipoint** – address distribution in point-to-multipoint
-networks.
-**point-to-point** – address distribution in point-to-point networks.
-```
+Example:
 
+````none
+set protocols ospf area 1 virtual-link 192.0.2.2 retransmit-interval 10
+````
 
-```{cfgcmd} set protocols ospf interface \<interface\> priority \<number\>
+````{cfgcmd} set protocols ospf area \<number\> virtual-link \<A.B.C.D\> retransmit-window \<20-1000\>
 
-This command sets Router Priority integer value. The router with the
-highest priority will be more eligible to become Designated Router.
-Setting the value to 0, makes the router ineligible to become
-Designated Router. The default value is 1. The interval range is 0 to 255.
-```
+**Configure the time window in milliseconds for grouping unacknowledged LSAs
+into a single retransmission over the virtual link.**
 
+If the ABR with the router ID `A.B.C.D` does not acknowledge an LSA within the
+retransmit interval, the router retransmits it along with any other
+unacknowledged LSAs whose retransmit times fall within this window.
 
-```{cfgcmd} set protocols ospf interface \<interface\> retransmit-interval \<number\>
+The default is 50.
+````
 
-This command sets number of seconds for RxmtInterval timer value. This
-value is used when retransmitting Database Description and Link State
-Request packets if acknowledge was not received. The default value is 5
-seconds. The interval range is 3 to 65535.
-```
+Example:
 
+````none
+set protocols ospf area 1 virtual-link 192.0.2.2 retransmit-window 100
+````
 
-```{cfgcmd} set protocols ospf interface \<interface\> transmit-delay \<number\>
+````{cfgcmd} set protocols ospf area \<number\> virtual-link \<A.B.C.D\> transmit-delay \<1-65535\>
 
-This command sets number of seconds for InfTransDelay value. It allows to
-set and adjust for each interface the delay interval before starting the
-synchronizing process of the router's database with all neighbors. The
-default value is 1 seconds. The interval range is 3 to 65535.
-```
+**Configure the number of seconds that the router adds to the age of each LSA
+that it sends to the ABR with the router ID `A.B.C.D` over the virtual link.**
 
+The default is 1.
+````
 
-```{cfgcmd} set protocols ospf interface \<interface\> ldp-sync disable
+Example:
 
-This command disables IGP-LDP sync for this specific interface.
-```
+````none
+set protocols ospf area 1 virtual-link 192.0.2.2 transmit-delay 2
+````
 
+#### Interface configuration
 
-```{cfgcmd} set protocols ospf interface \<interface\> ldp-sync holddown \<seconds\>
+````{cfgcmd} set protocols ospf interface \<interface\> area \<x.x.x.x | x\>
 
-This command will change the hold down value for IGP-LDP synchronization
-during convergence/interface flap events, but for this interface only.
-```
+**Enable OSPF on the specified interface and assign the interface to the
+specified area.**
 
-#### External Route Summarisation
+The area number is a decimal number from 0 to 4294967295 or a dotted decimal
+number like an IPv4 address.
 
+Do not combine this command with
+{cfgcmd}`set protocols ospf area <number> network <A.B.C.D/M>`. Otherwise, the
+commit fails.
+````
 
-This feature summarises originated external LSAs (Type-5 and Type-7). Summary
-Route will be originated on-behalf of all matched external LSAs.
+Example:
 
-```{cfgcmd} set protocols ospf aggregation timer \<seconds\>
+````none
+set protocols ospf interface eth0 area 0
+````
 
-Configure aggregation delay timer interval.
+````{cfgcmd} set protocols ospf interface \<interface\> authentication plaintext-password \<text\>
 
-Summarisation starts only after this delay timer expiry.
-```
+**Authenticate OSPF packets exchanged over the specified interface with a
+plain text password.**
 
+The password must be 1 to 8 characters and cannot contain spaces. The interface
+sends the password in OSPF packets without encryption, and accepts only the
+OSPF packets that carry this password. Configure the same password on the
+routers connected to the interface.
+````
 
-```{cfgcmd} set protocols ospf summary-address x.x.x.x/y [tag (1-4294967295)]
+Example:
 
-This command enable/disables summarisation for the configured address range.
+````none
+set protocols ospf interface eth0 authentication plaintext-password secret
+````
 
-Tag is the optional parameter. If tag configured Summary route will be
-originated with the configured tag.
-```
+````{cfgcmd} set protocols ospf interface \<interface\> authentication md5 key-id \<id\> md5-key \<text\>
 
+**Authenticate OSPF packets exchanged over the specified interface with
+MD5.**
 
-```{cfgcmd} set protocols ospf summary-address x.x.x.x/y no-advertise
+The key ID must be a number from 1 to 255, and the key must be 1 to 16
+characters without spaces. The interface sends a digest calculated from the key
+in OSPF packets instead of the key, and accepts only OSPF packets that
+carry a valid digest. Configure the same key ID and key on other OSPF
+routers connected to the interface.
+````
 
-This command to ensure not advertise the summary lsa for the matched
-external LSAs.
-```
+Example:
 
-#### Graceful Restart
+````none
+set protocols ospf interface eth0 authentication md5 key-id 1 md5-key secret
+````
 
-```{cfgcmd} set protocols ospf graceful-restart [grace-period (1-1800)]
+````{cfgcmd} set protocols ospf interface \<interface\> authentication null
 
-Configure Graceful Restart {rfc}`3623` restarting support. When enabled,
-the default grace period is 120 seconds.
+**Disable the authentication of OSPF packets exchanged over the specified
+interface.**
 
-To perform a graceful shutdown, the FRR ``graceful-restart prepare ip
-ospf`` EXEC-level command needs to be issued before restarting the
-ospfd daemon.
-```
+The interface sends OSPF packets without authentication and accepts only
+OSPF packets that carry no authentication. Configure the same on other OSPF
+routers connected to the interface.
+````
 
+Example:
 
-```{cfgcmd} set protocols ospf graceful-restart helper enable [router-id A.B.C.D]
+````none
+set protocols ospf interface eth0 authentication null
+````
 
-Configure Graceful Restart {rfc}`3623` helper support. By default, helper support
-is disabled for all neighbours. This config enables/disables helper support
-on this router for all neighbours.
+````{cfgcmd} set protocols ospf interface \<interface\> bandwidth \<1-100000\>
 
-To enable/disable helper support for a specific neighbour, the router-id
-(A.B.C.D) has to be specified.
-```
+**Configure the bandwidth in Mbit/s of the specified interface for calculating
+its OSPF cost.**
 
+The router divides the reference bandwidth by this value. Without this command,
+the router uses the speed that it detects for the interface.
+````
 
-```{cfgcmd} set protocols ospf graceful-restart helper no-strict-lsa-checking
+Example:
 
-By default strict-lsa-checking is configured then the helper will abort
-the Graceful Restart when a LSA change occurs which affects the restarting
+````none
+set protocols ospf interface eth0 bandwidth 1000
+````
+
+````{cfgcmd} set protocols ospf interface \<interface\> cost \<1-65535\>
+
+**Configure the OSPF cost of the specified interface.**
+
+The router uses this cost instead of the cost calculated from the interface
+bandwidth and the reference bandwidth.
+````
+
+Example:
+
+````none
+set protocols ospf interface eth0 cost 10
+````
+
+````{cfgcmd} set protocols ospf interface \<interface\> dead-interval \<1-65535\>
+
+**Configure the interval in seconds without Hello packets after which the router
+declares a neighbor on the specified interface dead.**
+
+The default is 40. Configure the same interval on other OSPF routers
+connected to the interface. The router drops Hello packets with a different
+interval.
+
+Do not combine this command with
+{cfgcmd}`set protocols ospf interface <interface> hello-multiplier <number>`.
+Otherwise, the commit fails.
+````
+
+Example:
+
+````none
+set protocols ospf interface eth0 dead-interval 20
+````
+
+````{cfgcmd} set protocols ospf interface \<interface\> hello-multiplier \<1-10\>
+
+**Configure the number of Hello packets per second that the router sends on the
+specified interface, and set the dead interval to 1 second.**
+
+The router declares a neighbor on the interface dead after 1 second without
+Hello packets. Configure this command on other OSPF routers connected to the
+interface. The router drops Hello packets with a different dead interval.
+
+Do not combine this command with
+{cfgcmd}`set protocols ospf interface <interface> dead-interval <number>`.
+Otherwise, the commit fails.
+````
+
+Example:
+
+````none
+set protocols ospf interface eth0 hello-multiplier 4
+````
+
+````{cfgcmd} set protocols ospf interface \<interface\> hello-interval \<1-65535\>
+
+**Configure the interval in seconds between Hello packets that the router
+sends on the specified interface.**
+
+The default is 10. Configure the same interval on other OSPF routers
+connected to the interface. The router drops Hello packets with a different
+interval.
+````
+
+Example:
+
+````none
+set protocols ospf interface eth0 hello-interval 5
+````
+
+````{cfgcmd} set protocols ospf interface \<interface\> bfd
+
+**Enable {abbr}`BFD (Bidirectional Forwarding Detection)` for the neighbors on
+the specified interface.**
+
+The router declares an OSPF neighbor dead as soon as BFD reports that the
+neighbor is down, without waiting for the dead interval to expire.
+````
+
+Example:
+
+````none
+set protocols ospf interface eth0 bfd
+````
+
+````{cfgcmd} set protocols ospf interface \<interface\> bfd profile \<name\>
+
+**Use the settings of the specified
+{abbr}`BFD (Bidirectional Forwarding Detection)` profile for the BFD sessions on
+the specified interface.**
+
+Without this command, the sessions use the default parameters.
+````
+
+Example:
+
+````none
+set protocols ospf interface eth0 bfd profile fast
+````
+
+````{cfgcmd} set protocols ospf interface \<interface\> mtu-ignore
+
+**Disable the MTU mismatch detection on the specified interface.**
+
+Without this command, the router does not synchronize its LSA database with the
+LSA database of a neighbor whose MTU is larger than the interface MTU.
+````
+
+Example:
+
+````none
+set protocols ospf interface eth0 mtu-ignore
+````
+
+````{cfgcmd} set protocols ospf interface \<interface\> network \<type\>
+
+**Configure the type of the network that the specified interface connects to.**
+
+The type determines how the router discovers OSPF neighbors on the specified
+interface and whether the router and the discovered neighbors elect a designated
 router.
 
-This command disables it.
-```
+- `broadcast`: The router discovers neighbors by sending Hello packets to
+  all OSPF routers connected via the specified interface, and the router and the
+  neighbors elect a designated router.
+- `non-broadcast`: The router discovers neighbors by sending Hello packets
+  to the neighbors configured with
+  {cfgcmd}`set protocols ospf neighbor <A.B.C.D>`, and the router and the
+  neighbors elect a designated router.
+- `point-to-multipoint`: The interface connects to multiple routers. The router
+  discovers neighbors by sending Hello packets to all OSPF routers connected
+  via the specified interface, and the router and the neighbors do not elect a
+  designated router.
+- `point-to-point`: The interface connects to one other router. The router
+  discovers the neighbor by sending Hello packets via the specified
+  interface, and the router and the neighbor do not elect a designated router.
+````
 
+Example:
 
-```{cfgcmd} set protocols ospf graceful-restart helper supported-grace-time
+````none
+set protocols ospf interface eth1 network point-to-point
+````
 
-Supports as HELPER for configured grace period.
-```
+````{cfgcmd} set protocols ospf interface \<interface\> priority \<0-255\>
 
+**Configure the priority of the router in the election of the designated router
+on the specified interface.**
 
-```{cfgcmd} set protocols ospf graceful-restart helper planned-only
+When the designated router is elected, the router with the highest priority
+becomes the designated router. When the priorities are equal, the router with
+the highest router ID becomes the designated router. An existing designated
+router retains its role even if a router with a higher priority joins later.
+The router with the priority 0 does not take part in the election.
 
-It helps to support as HELPER only for planned restarts.
+The default is `1`.
+````
 
-By default, it supports both planned and unplanned outages.
-```
+Example:
 
-#### Manual Neighbor Configuration
+````none
+set protocols ospf interface eth1 priority 100
+````
 
+````{cfgcmd} set protocols ospf interface \<interface\> retransmit-interval \<1-65535\>
 
-OSPF routing devices normally discover their neighbors dynamically by
-listening to the broadcast or multicast hello packets on the network.
-Because an NBMA network does not support broadcast (or multicast), the
-device cannot discover its neighbors dynamically, so you must configure all
-the neighbors statically.
+**Configure the interval in seconds after which the router retransmits an LSA
+that a neighbor on the specified interface has not acknowledged.**
+
+The default is 5.
+````
+
+Example:
+
+````none
+set protocols ospf interface eth1 retransmit-interval 10
+````
+
+````{cfgcmd} set protocols ospf interface \<interface\> retransmit-window \<20-1000\>
+
+**Configure the time window in milliseconds for grouping unacknowledged LSAs
+into a single retransmission on the specified interface.**
+
+If a neighbor on the specified interface does not acknowledge an LSA within the
+retransmit interval, the router retransmits it along with any other
+unacknowledged LSAs whose retransmit times fall within this window. The default
+is 50.
+````
+
+Example:
+
+````none
+set protocols ospf interface eth1 retransmit-window 100
+````
+
+````{cfgcmd} set protocols ospf interface \<interface\> transmit-delay \<1-65535\>
+
+**Configure the number of seconds that the router adds to the age of each LSA
+that it sends over the specified interface.**
+
+The default is 1.
+````
+
+Example:
+
+````none
+set protocols ospf interface eth1 transmit-delay 2
+````
+
+````{cfgcmd} set protocols ospf interface \<interface\> ldp-sync disable
+
+**Disable the synchronization between OSPF and
+{abbr}`LDP (Label Distribution Protocol)` on the specified interface.**
+
+OSPF may start to send traffic through an interface before LDP has learned the
+labels from the neighbors on that interface. This traffic may be lost. With
+synchronization, the router sets the OSPF cost of the interface to the maximum,
+65535, until LDP reports that it has learned all labels from the neighbors. Then
+the router restores the configured cost. Until then, the router uses the
+interface only when no other path has a lower total cost. Without
+synchronization, the router always uses the configured interface cost.
+````
+
+Example:
+
+````none
+set protocols ospf interface eth1 ldp-sync disable
+````
+
+````{cfgcmd} set protocols ospf interface \<interface\> ldp-sync holddown \<0-10000\>
+
+**Configure the maximum time that the router keeps the maximum cost of the
+specified interface while it waits for LDP to report that it has learned all
+labels.**
+
+The value is in seconds. When the specified number of seconds has passed
+without this report, the router restores the configured cost of the
+interface. Without this command, the interface uses the value configured with
+{cfgcmd}`set protocols ospf ldp-sync holddown <seconds>`. With the value 0 or
+when no holddown is configured, the router keeps the maximum cost of the
+interface until LDP reports that it has learned all labels.
+````
+
+Example:
+
+````none
+set protocols ospf interface eth1 ldp-sync holddown 60
+````
+
+#### External route summarization
+
+**External route summarization** replaces the individual external routes within
+a prefix with a single external route for that prefix. As long as at least one
+external route within the prefix exists, the router that redistributes the
+external routes into OSPF advertises a single route to other routers instead of
+the individual routes.
+
+````{cfgcmd} set protocols ospf aggregation timer \<5-1800\>
+
+**Configure the delay in seconds before the router starts advertising a single
+external route for a prefix.**
+
+The default is 5.
+````
+
+Example:
+
+````none
+set protocols ospf aggregation timer 30
+````
+
+````{cfgcmd} set protocols ospf summary-address \<A.B.C.D/M\> [tag \<1-4294967295\>]
+
+**Advertise a single external route for the external routes within the specified
+prefix.**
+
+`tag`: The tag that the router sets in the advertised route.
+
+Do not combine this command with
+{cfgcmd}`set protocols ospf summary-address <A.B.C.D/M> no-advertise`.
+Otherwise, the commit fails.
+````
+
+Example:
+
+````none
+set protocols ospf summary-address 192.0.2.0/24 tag 100
+````
+
+````{cfgcmd} set protocols ospf summary-address \<A.B.C.D/M\> no-advertise
+
+**Do not advertise the external routes within the specified prefix.**
+
+The router advertises neither a single external route for the prefix nor the
+individual external routes within it.
+
+Do not combine this command with
+{cfgcmd}`set protocols ospf summary-address <A.B.C.D/M> tag <1-4294967295>`.
+Otherwise, the commit fails.
+````
+
+Example:
+
+````none
+set protocols ospf summary-address 192.0.2.0/24 no-advertise
+````
+
+#### Graceful restart
+
+````{cfgcmd} set protocols ospf graceful-restart [grace-period \<5-1800\>]
+
+**Enable the graceful restart of OSPF on the router.**
+
+Graceful OSPF restart ({rfc}`3623`) lets a router restart its OSPF control
+plane, within the time specified with `grace-period`, without interrupting data
+traffic forwarding or dropping neighbor adjacencies.
+
+- `grace-period <5-1800>`: The maximum time in seconds for the graceful restart.
+  The default is 120.
+````
+
+Example:
+
+````none
+set protocols ospf graceful-restart grace-period 60
+````
+
+````{cfgcmd} set protocols ospf graceful-restart helper enable [router-id A.B.C.D]
+
+**Enable the router to keep its adjacency with a neighbor that restarts OSPF
+gracefully.**
+
+Without `router-id`, the router does this for all neighbors. With `router-id`,
+the router does this only for the neighbors with the specified router IDs.
+Repeat the command to specify multiple router IDs.
+````
+
+Example:
+
+````none
+set protocols ospf graceful-restart helper enable router-id 192.0.2.2
+````
+
+````{cfgcmd} set protocols ospf graceful-restart helper no-strict-lsa-checking
+
+**Enable the router to keep its adjacencies with neighbors that restart OSPF
+gracefully even when LSAs change.**
+
+Without this command, the router keeps its adjacency with a restarting neighbor
+only until a new or changed LSA that describes the topology of the network or
+external routes is added to the router's database.
+````
+
+Example:
+
+````none
+set protocols ospf graceful-restart helper no-strict-lsa-checking
+````
+
+````{cfgcmd} set protocols ospf graceful-restart helper supported-grace-time \<10-1800\>
+
+**Configure the maximum time in seconds for which the router keeps its adjacency
+with a neighbor that restarts OSPF gracefully.**
+
+When the `grace-period` of the neighbor is longer than the specified time, the
+router keeps its adjacency for the specified time only.
+
+The default is 1800.
+````
+
+Example:
+
+````none
+set protocols ospf graceful-restart helper supported-grace-time 300
+````
+
+````{cfgcmd} set protocols ospf graceful-restart helper planned-only
+
+**Enable the router to keep its adjacencies with neighbors that restart OSPF
+gracefully only when the reason for the restart is a planned restart or
+OSPF software upgrade.**
+
+A restarting neighbor states the reason for the restart in the opaque LSA.
+Without this command, the router keeps its adjacencies for any reason.
+````
+
+Example:
+
+````none
+set protocols ospf graceful-restart helper planned-only
+````
+
+#### Static neighbor configuration
+
+OSPF routers normally discover their neighbors dynamically with multicast Hello
+packets. A network that does not support broadcast or multicast, such as an NBMA
+network, prevents the dynamic discovery. Configure the neighbors on such a
+network statically.
+
+##### Interface configuration
+
+To configure the interface for static neighbors, set the type of the network
+that the interface connects to as `non-broadcast` using
+`set protocols ospf interface <interface> network non-broadcast`.
+
+Configure other interface options with the commands described for the
+dynamic neighbor discovery.
+
+##### Neighbor configuration
 
 ```{cfgcmd} set protocols ospf neighbor \<A.B.C.D\>
 
-This command specifies the IP address of the neighboring device.
+**Configure a static neighbor with the specified IP address.**
+
+The IP address of the neighbor must be within the subnet of the IP address of
+the interface configured for static neighbors. Otherwise, the router cannot
+establish a neighbor relationship with the neighbor over this interface.
 ```
 
-
-```{cfgcmd} set protocols ospf neighbor \<A.B.C.D\> poll-interval \<seconds\>
-
-This command specifies the length of time, in seconds, before the routing
-device sends hello packets out of the interface before it establishes
-adjacency with a neighbor. The range is 1 to 65535 seconds. The default
-value is 60 seconds.
-```
-
-
-```{cfgcmd} set protocols ospf neighbor \<A.B.C.D\> priority \<number\>
-
-This command specifies the router priority value of the nonbroadcast
-neighbor associated with the IP address specified. The default is 0.
-This keyword does not apply to point-to-multipoint interfaces.
-```
-
-#### Redistribution Configuration
-
-```{cfgcmd} set protocols ospf redistribute \<route source\>
-
-   This command redistributes routing information from the given route source
-   to the OSPF process. There are five modes available for route source: bgp,
-   connected, kernel, rip, static.
-```
-
-
-```{cfgcmd} set protocols ospf default-metric \<number\>
-
-This command specifies the default metric value of redistributed routes.
-The metric range is 0 to 16777214.
-```
-
-
-```{cfgcmd} set protocols ospf redistribute \<route source\> metric \<number\>
-
-This command specifies metric for redistributed routes from the given
-route source. There are five modes available for route source: bgp,
-connected, kernel, rip, static. The metric range is 1 to 16777214.
-```
-
-
-```{cfgcmd} set protocols ospf redistribute \<route source\> metric-type \<1|2\>
-
-This command specifies metric type for redistributed routes. Difference
-between two metric types that metric type 1 is a metric which is
-"commensurable" with inner OSPF links. When calculating a metric to the
-external destination, the full path metric is calculated as a metric sum
-path of a router which had advertised this link plus the link metric.
-Thus, a route with the least summary metric will be selected. If external
-link is advertised with metric type 2 the path is selected which lies
-through the router which advertised this link with the least metric
-despite of the fact that internal path to this router is longer (with more
-cost). However, if two routers advertised an external link and with metric
-type 2 the preference is given to the path which lies through the router
-with a shorter internal path. If two different routers advertised two
-links to the same external destimation but with different metric type,
-metric type 1 is preferred. If type of a metric left undefined the router
-will consider these external links to have a default metric type 2.
-```
-
-
-```{cfgcmd} set protocols ospf redistribute \<route source\> route-map \<name\>
-
-This command allows to use route map to filter redistributed routes from
-the given route source. There are five modes available for route source:
-bgp, connected, kernel, rip, static.
-```
-
-#### Operational Mode Commands
-
-```{opcmd} show ip ospf neighbor
-
-   This command displays the neighbors status.
-```
-
+Example:
 
 ```none
-Neighbor ID     Pri State           Dead Time Address         Interface                        RXmtL RqstL DBsmL
-10.0.13.1         1 Full/DR           38.365s 10.0.13.1       eth0:10.0.13.3                       0     0     0
-10.0.23.2         1 Full/Backup       39.175s 10.0.23.2       eth1:10.0.23.3                       0     0     0
+set protocols ospf neighbor 192.0.2.2
 ```
 
+````{cfgcmd} set protocols ospf neighbor \<A.B.C.D\> poll-interval \<1-65535\>
 
-```{opcmd} show ip ospf neighbor detail
+**Configure the interval in seconds between Hello packets that the router
+sends to the specified neighbor while the neighbor is down.**
 
-This command displays the neighbors information in a detailed form, not
-just a summary table.
-```
+The default is 60.
+````
 
+Example:
 
-```none
- Neighbor 10.0.13.1, interface address 10.0.13.1
+````none
+set protocols ospf neighbor 192.0.2.2 poll-interval 30
+````
 
-    In the area 0.0.0.0 via interface eth0
+````{cfgcmd} set protocols ospf neighbor \<A.B.C.D\> priority \<0-255\>
 
-    Neighbor priority is 1, State is Full, 5 state changes
+**Configure the priority of the specified neighbor in the election of the
+designated router.**
 
-    Most recent state change statistics:
+The default is 0.
+````
 
-      Progressive change 11m55s ago
+Example:
 
-    DR is 10.0.13.1, BDR is 10.0.13.3
+````none
+set protocols ospf neighbor 192.0.2.2 priority 10
+````
 
-    Options 2 *|-|-|-|-|-|E|-
+#### Route redistribution
 
-    Dead timer due in 34.854s
+````{cfgcmd} set protocols ospf redistribute \<bgp|connected|isis|kernel|nhrp|rip|babel|static\>
 
-    Database Summary List 0
+**Redistribute routes from the specified route source into OSPF.**
 
-    Link State Request List 0
+The router redistributes the routes of the specified route source from the main
+routing table. To redistribute the routes of another routing table, use
+{cfgcmd}`set protocols ospf redistribute table <1-200>`.
 
-    Link State Retransmission List 0
+The router advertises redistributed routes to other routers as external
+routes.
+````
 
-    Thread Inactivity Timer on
+Example:
 
-    Thread Database Description Retransmision off
+````none
+set protocols ospf redistribute static
+````
 
-    Thread Link State Request Retransmission on
+````{cfgcmd} set protocols ospf redistribute table \<1-200\>
 
-    Thread Link State Update Retransmission on
+**Redistribute routes from the specified routing table into OSPF.**
 
+The router redistributes the routes of the routing table with the specified
+number, and advertises them to other routers as external routes.
+````
 
-Neighbor 10.0.23.2, interface address 10.0.23.2
+Example:
 
-   In the area 0.0.0.1 via interface eth1
+````none
+set protocols ospf redistribute table 100
+````
 
-   Neighbor priority is 1, State is Full, 4 state changes
+````{cfgcmd} set protocols ospf default-metric \<0-16777214\>
 
-   Most recent state change statistics:
+**Configure the default metric of redistributed routes.**
 
-     Progressive change 41.193s ago
+The router uses this metric for redistributed routes for which no metric is
+configured with
+{cfgcmd}`set protocols ospf redistribute <route source> metric <number>`. The
+default is 20.
+````
 
-   DR is 10.0.23.3, BDR is 10.0.23.2
+Example:
 
-   Options 2 *|-|-|-|-|-|E|-
+````none
+set protocols ospf default-metric 100
+````
 
-   Dead timer due in 35.661s
+````{cfgcmd} set protocols ospf redistribute \<route source\> metric \<0-16777214\>
 
-   Database Summary List 0
+**Configure the metric of routes redistributed from the specified route
+source.**
 
-   Link State Request List 0
+This metric takes precedence over the metric configured with
+{cfgcmd}`set protocols ospf default-metric <0-16777214>`.
+````
 
-   Link State Retransmission List 0
+Example:
 
-   Thread Inactivity Timer on
+````none
+set protocols ospf redistribute static metric 50
+````
 
-   Thread Database Description Retransmision off
+````{cfgcmd} set protocols ospf redistribute \<route source\> metric-type \<1|2\>
 
-   Thread Link State Request Retransmission on
+**Configure the OSPF external metric type for routes redistributed from the
+specified route source.**
 
-   Thread Link State Update Retransmission on
-```
+When multiple routers advertise the same external network, the metric type
+determines how OSPF routers use the metric and the shortest-path cost to the
+advertising router to choose the best route. Routes with the metric of type 1
+always take precedence over routes with the metric of type 2. Routes with the
+metric of the same type are compared as follows:
 
+- `1`: Routers compare the sum of the metric and the shortest-path cost.
+- `2`: Routers compare the metric first and use the shortest-path cost only to
+  select between routes with the same metric.
 
-```{opcmd} show ip ospf neighbor \<A.B.C.D\>
+The default is `2`.
+````
 
-This command displays the neighbors information in a detailed form for a
-neighbor whose IP address is specified.
-```
+Example:
 
+````none
+set protocols ospf redistribute static metric-type 1
+````
 
-```{opcmd} show ip ospf neighbor \<interface\>
+````{cfgcmd} set protocols ospf redistribute \<route source\> route-map \<name\>
 
-This command displays the neighbors status for a neighbor on the specified
-interface.
-```
+**Apply a route map to routes redistributed from the specified route
+source.**
 
+The router redistributes only routes that the route map permits. The route
+map can also set the metric, the metric type, and the tag of redistributed
+routes. The route map must exist. Otherwise, the commit fails.
+````
 
-```{opcmd} show ip ospf interface [\<interface\>]
+Example:
 
-This command displays state and configuration of OSPF for the specified
-interface, or all interfaces if no interface is given.
-```
+````none
+set protocols ospf redistribute static route-map STATIC-TO-OSPF
+````
 
+````{cfgcmd} set protocols ospf access-list \<number\> export \<bgp|connected|isis|kernel|rip|static\>
 
-```none
-eth0 is up
-  ifindex 2, MTU 1500 bytes, BW 4294967295 Mbit <UP,BROADCAST,RUNNING,MULTICAST>
-  Internet Address 10.0.13.3/24, Broadcast 10.0.13.255, Area 0.0.0.0
-  MTU mismatch detection: enabled
-  Router ID 10.0.23.3, Network Type BROADCAST, Cost: 1
-  Transmit Delay is 1 sec, State Backup, Priority 1
-  Backup Designated Router (ID) 10.0.23.3, Interface Address 10.0.13.3
-  Multicast group memberships: OSPFAllRouters OSPFDesignatedRouters
-  Timer intervals configured, Hello 10s, Dead 40s, Wait 40s, Retransmit 5
-    Hello due in 4.470s
-  Neighbor Count is 1, Adjacent neighbor count is 1
-eth1 is up
-  ifindex 3, MTU 1500 bytes, BW 4294967295 Mbit <UP,BROADCAST,RUNNING,MULTICAST>
-  Internet Address 10.0.23.3/24, Broadcast 10.0.23.255, Area 0.0.0.1
-  MTU mismatch detection: enabled
-  Router ID 10.0.23.3, Network Type BROADCAST, Cost: 1
-  Transmit Delay is 1 sec, State DR, Priority 1
-  Backup Designated Router (ID) 10.0.23.2, Interface Address 10.0.23.2
-  Saved Network-LSA sequence number 0x80000002
-  Multicast group memberships: OSPFAllRouters OSPFDesignatedRouters
-  Timer intervals configured, Hello 10s, Dead 40s, Wait 40s, Retransmit 5
-    Hello due in 4.563s
-  Neighbor Count is 1, Adjacent neighbor count is 1
-```
+**Apply an access list to routes redistributed from the specified route
+source.**
 
+The router redistributes only routes that the access list permits. Repeat
+the command to specify more than one route source.
+````
 
-```{opcmd} show ip ospf route [detail]
-
-This command displays the OSPF routing table, as determined by the most
-recent SPF calculation. With the optional {cfgcmd}`detail` argument,
-each route item's advertiser router and network attribute will be shown.
-```
+Example:
 
+````none
+set protocols ospf access-list 10 export static
+````
 
-```none
-============ OSPF network routing table ============
-N IA 10.0.12.0/24          [3] area: 0.0.0.0
-                           via 10.0.13.3, eth0
-N    10.0.13.0/24          [1] area: 0.0.0.0
-                           directly attached to eth0
-N IA 10.0.23.0/24          [2] area: 0.0.0.0
-                           via 10.0.13.3, eth0
-N    10.0.34.0/24          [2] area: 0.0.0.0
-                           via 10.0.13.3, eth0
+#### Segment routing (experimental)
 
-============ OSPF router routing table =============
-R    10.0.23.3             [1] area: 0.0.0.0, ABR
-                           via 10.0.13.3, eth0
-R    10.0.34.4             [2] area: 0.0.0.0, ASBR
-                           via 10.0.13.3, eth0
+VyOS provides experimental support for OSPF Segment Routing
+({abbr}`SR (Segment Routing)`) over {abbr}`MPLS (Multiprotocol Label Switching)`
+as defined in {rfc}`8665`.
 
-============ OSPF external routing table ===========
-N E2 172.16.0.0/24         [2/20] tag: 0
-                           via 10.0.13.3, eth0
-```
+For concepts and configuration commands, see {ref}`segment-routing`.
 
-The table consists of following data:
+### Operation
 
+The following commands show the router's OSPF state. To show OSPF state in a
+{abbr}`VRF (Virtual Routing and Forwarding)` instance, add `vrf <name>` after
+`ospf`, for example, `show ip ospf vrf <name> neighbor`.
 
-**OSPF network routing table** – includes a list of acquired routes for all
-accessible networks (or aggregated area ranges) of OSPF system. "IA" flag
-means that route destination is in the area to which the router is not
-connected, i.e. it’s an inter-area path. In square brackets a summary metric
-for all links through which a path lies to this network is specified. "via"
-prefix defines a router-gateway, i.e. the first router on the way to the
-destination (next hop).
-**OSPF router routing table** – includes a list of acquired routes to all
-accessible ABRs and ASBRs.
-**OSPF external routing table** – includes a list of acquired routes that are
-external to the OSPF process. "E" flag points to the external link metric type
-(E1 – metric type 1, E2 – metric type 2). External link metric is printed in
-the "\<metric of the router which advertised the link>/\<link metric>" format.
+````{opcmd} show ip ospf
 
-```{opcmd} show ip ospf border-routers
+**Show general OSPF process information.**
 
-This command displays a table of paths to area boundary and autonomous
-system boundary routers.
-```
+The command shows OSPF process parameters and a summary of each configured area.
+````
 
+````{opcmd} show ip ospf neighbor
 
-```{opcmd} show ip ospf database
+**Show summary information about all OSPF neighbors of the router.**
+````
 
-This command displays a summary table with a database contents (LSA).
-```
+````{opcmd} show ip ospf neighbor detail
 
+**Show detailed information about all OSPF neighbors of the router.**
+````
 
-```none
-       OSPF Router with ID (10.0.13.1)
+````{opcmd} show ip ospf neighbor \<A.B.C.D\>
 
-                Router Link States (Area 0.0.0.0)
+**Show detailed information about the OSPF neighbor with the specified IP
+address.**
+````
 
-Link ID         ADV Router      Age  Seq#       CkSum  Link count
-10.0.13.1       10.0.13.1        984 0x80000005 0xd915 1
-10.0.23.3       10.0.23.3       1186 0x80000008 0xfe62 2
-10.0.34.4       10.0.34.4       1063 0x80000004 0x4e3f 1
+````{opcmd} show ip ospf interface
 
-                Net Link States (Area 0.0.0.0)
+**Show the OSPF state and configuration of all interfaces that run OSPF.**
+````
 
-Link ID         ADV Router      Age  Seq#       CkSum
-10.0.13.1       10.0.13.1        994 0x80000003 0x30bb
-10.0.34.4       10.0.34.4       1188 0x80000001 0x9411
+````{opcmd} show ip ospf interface \<interface\>
 
-                Summary Link States (Area 0.0.0.0)
+**Show the OSPF state and configuration of the specified interface.**
+````
 
-Link ID         ADV Router      Age  Seq#       CkSum  Route
-10.0.12.0       10.0.23.3       1608 0x80000001 0x6ab6 10.0.12.0/24
-10.0.23.0       10.0.23.3        981 0x80000003 0xe232 10.0.23.0/24
+````{opcmd} show ip ospf route
 
-                AS External Link States
+**Show the OSPF routing table that the router built in the most recent SPF
+calculation.**
 
-Link ID         ADV Router      Age  Seq#       CkSum  Route
-172.16.0.0      10.0.34.4       1063 0x80000001 0xc40d E2 172.16.0.0/24 [0x0]
-```
+The table contains routes to networks in the OSPF domain, to ABRs and
+ASBRs, and to external networks.
+````
 
+````{opcmd} show ip ospf route detail
 
-```{opcmd} show ip ospf database \<type\> [A.B.C.D] [adv-router \<A.B.C.D\>|self-originate]
+**Show the OSPF routing table that the router built in the most recent SPF
+calculation, including the advertising router for each learned route.**
 
- This command displays a database contents for a specific link advertisement
- type.
+The table contains routes to networks in the OSPF domain, to ABRs and
+ASBRs, and to external networks.
+````
 
- The type can be the following:
- asbr-summary, external, network, nssa-external, opaque-area, opaque-as,
- opaque-link, router, summary.
+````{opcmd} show ip ospf border-routers
 
- [A.B.C.D] – link-state-id. With this specified the command displays portion
- of the network environment that is being described by the advertisement.
- The value entered depends on the advertisement’s LS type. It must be
- entered in the form of an IP address.
+**Show the OSPF routes to ABRs and ASBRs.**
+````
 
- {cfgcmd}`adv-router <A.B.C.D>` – router id, which link advertisements need
- to be reviewed.
+````{opcmd} show ip ospf database
 
- {cfgcmd}`self-originate` displays only self-originated LSAs from the local
- router.
-```
+**Show all OSPF database entries.**
+````
 
+````{opcmd} show ip ospf database \<asbr-summary|external|network|nssa-external|opaque-area|opaque-as|opaque-link|router|summary\>
 
-```none
-        OSPF Router with ID (10.0.13.1)
+**Show OSPF database entries of the specified LSA type.**
+````
 
-              Router Link States (Area 0.0.0.0)
+````{opcmd} show ip ospf database \<asbr-summary|external|network|nssa-external|opaque-area|opaque-as|opaque-link|router|summary\> \<A.B.C.D\>
 
-LS age: 1213
-Options: 0x2  : *|-|-|-|-|-|E|-
-LS Flags: 0x3
-Flags: 0x0
-LS Type: router-LSA
-Link State ID: 10.0.13.1
-Advertising Router: 10.0.13.1
-LS Seq Number: 80000009
-Checksum: 0xd119
-Length: 36
+**Show OSPF database entries of the specified LSA type with the specified link
+state ID.**
+````
 
- Number of Links: 1
+````{opcmd} show ip ospf database \<asbr-summary|external|network|nssa-external|opaque-area|opaque-as|opaque-link|router|summary\> adv-router \<A.B.C.D\>
 
-  Link connected to: a Transit Network
-   (Link ID) Designated Router address: 10.0.13.1
-   (Link Data) Router Interface address: 10.0.13.1
-   Number of TOS metrics: 0
-     TOS 0 Metric: 1
-```
+**Show OSPF database entries of the specified LSA type advertised by the
+specified router.**
+````
 
+````{opcmd} show ip ospf database \<asbr-summary|external|network|nssa-external|opaque-area|opaque-as|opaque-link|router|summary\> \<A.B.C.D\> adv-router \<A.B.C.D\>
 
-```{opcmd} show ip ospf database max-age
+**Show OSPF database entries of the specified LSA type with the specified link
+state ID advertised by the specified router.**
+````
 
-This command displays LSAs in MaxAge list.
-```
+````{opcmd} show ip ospf database \<asbr-summary|external|network|nssa-external|opaque-area|opaque-as|opaque-link|router|summary\> \<A.B.C.D\> self-originate
 
-#### Examples
-### Enable OSPF
+**Show OSPF database entries of the specified LSA type with the specified link
+state ID advertised by the router itself.**
+````
 
-**Node 1**
+````{opcmd} show ip ospf database self-originate
+
+**Show all OSPF database entries advertised by the router itself.**
+````
+
+````{opcmd} show ip ospf database max-age
+
+**Show all OSPF database entries that reached the maximum age.**
+````
+
+````{opcmd} show ip ospf graceful-restart helper
+
+**Show OSPF graceful restart helper settings.**
+````
+
+````{opcmd} show ip ospf mpls ldp-sync
+
+**Show the OSPF-LDP synchronization state of the router's interfaces.**
+````
+
+````{opcmd} show ip ospf mpls ldp-sync interface \<interface\>
+
+**Show the OSPF-LDP synchronization state for the specified interface.**
+````
+
+````{opcmd} restart ospf
+
+**Restart OSPF on the router.**
+
+The restart resets all the router's OSPF neighbors, including the neighbors in
+VRF instances.
+````
+
+## Examples
+
+### Example 1: Basic OSPF configuration
+
+The following example enables OSPF on two directly connected routers. The
+routers connect through the `192.168.0.0/24` network on `eth0` and belong to the
+backbone area 0. Each router advertises its loopback address in OSPF and uses it
+as the router ID.
+
+Once the routers become neighbors, they learn routes to each other's loopback
+addresses and can reach each other at these addresses.
+
+Node 1:
 
 ```none
 set interfaces loopback lo address 10.1.1.1/32
@@ -1006,7 +1852,7 @@ set protocols ospf area 0 network 10.1.1.1/32
 set protocols ospf parameters router-id 10.1.1.1
 ```
 
-**Node 2**
+Node 2:
 
 ```none
 set interfaces loopback lo address 10.1.1.2/32
@@ -1016,55 +1862,30 @@ set protocols ospf area 0 network 10.1.1.2/32
 set protocols ospf parameters router-id 10.1.1.2
 ```
 
-Here's the neighbors up:
+To check that the routers became neighbors, use:
 
 ```none
-Node-1@vyos:~$ show ip ospf neighbor
-
-Neighbor ID     Pri State           Up Time         Dead Time Address         Interface                        RXmtL RqstL DBsmL
-10.1.1.2          1 Full/DR         3m43s             36.094s 192.168.0.2     eth0:192.168.0.1                     0     0     0
-
-
-Node-2@vyos:~$ show ip ospf neighbor
-
-Neighbor ID     Pri State           Up Time         Dead Time Address         Interface                        RXmtL RqstL DBsmL
-10.1.1.1          1 Full/Backup     3m47s             31.736s 192.168.0.1     eth0:192.168.0.2                     0     0     0
+show ip ospf neighbor
 ```
 
-Here's the routes:
+To show the OSPF routes in the routing table, use:
 
 ```none
-Node-1@vyos:~$ show ip route ospf
-Codes: K - kernel route, C - connected, S - static, R - RIP,
-       O - OSPF, I - IS-IS, B - BGP, E - EIGRP, N - NHRP,
-       T - Table, v - VNC, V - VNC-Direct, A - Babel, F - PBR,
-       f - OpenFabric,
-       > - selected route, * - FIB route, q - queued, r - rejected, b - backup
-       t - trapped, o - offload failure
-
-O   10.1.1.1/32 [110/0] is directly connected, lo, weight 1, 00:00:14
-O>* 10.1.1.2/32 [110/1] via 192.168.0.2, eth0, weight 1, 00:00:07
-O   192.168.0.0/24 [110/1] is directly connected, eth0, weight 1, 00:03:32
-
-Node-2@vyos:~$ show ip route ospf
-Codes: K - kernel route, C - connected, S - static, R - RIP,
-       O - OSPF, I - IS-IS, B - BGP, E - EIGRP, N - NHRP,
-       T - Table, v - VNC, V - VNC-Direct, A - Babel, F - PBR,
-       f - OpenFabric,
-       > - selected route, * - FIB route, q - queued, r - rejected, b - backup
-       t - trapped, o - offload failure
-
-O>* 10.1.1.1/32 [110/1] via 192.168.0.1, eth0, weight 1, 00:00:11
-O   10.1.1.2/32 [110/0] is directly connected, lo, weight 1, 00:00:04
-O   192.168.0.0/24 [110/1] is directly connected, eth0, weight 1, 00:03:18
+show ip route ospf
 ```
 
-### Enable OSPF with route redistribution of the loopback and default originate:
+### Example 2: Loopback address redistribution and default route advertisement
 
-**Node 1**
+The following example redistributes the loopback address of each router into
+OSPF as an external route, and Node 1 also advertises a default route to Node 2.
+Each router uses a route map to limit the redistribution to the loopback
+address.
+
+Node 1:
 
 ```none
 set interfaces loopback lo address 10.1.1.1/32
+set interfaces ethernet eth0 address 192.168.0.1/24
 set protocols ospf area 0 network 192.168.0.0/24
 set protocols ospf default-information originate always
 set protocols ospf default-information originate metric 10
@@ -1078,10 +1899,11 @@ set policy route-map CONNECT rule 10 action permit
 set policy route-map CONNECT rule 10 match interface lo
 ```
 
-**Node 2**
+Node 2:
 
 ```none
 set interfaces loopback lo address 10.2.2.2/32
+set interfaces ethernet eth0 address 192.168.0.2/24
 set protocols ospf area 0 network 192.168.0.0/24
 set protocols ospf log-adjacency-changes
 set protocols ospf parameters router-id 10.2.2.2
@@ -1092,17 +1914,24 @@ set policy route-map CONNECT rule 10 action permit
 set policy route-map CONNECT rule 10 match interface lo
 ```
 
-### Enable OSPF and IGP-LDP synchronization:
+### Example 3: OSPF and IGP-LDP synchronization
 
-**Node 1:**
+The following example enables OSPF and LDP on a router and turns on the IGP-LDP
+synchronization. With the synchronization, the router sets the OSPF cost of an
+interface to the maximum, 65535, until LDP has learned the labels from the
+neighbor on that interface. Until then, the router uses the interface only when
+no other path has a lower total cost. The router applies the synchronization to
+all interfaces that run OSPF, except the loopback interface.
+
+Node 1:
 
 ```none
 set interfaces loopback lo address 10.1.1.1/32
 set interfaces ethernet eth0 address 192.168.0.1/24
 
-set protocols ospf area 0 network '192.168.0.0/24'
-set protocols ospf area 0 network '10.1.1.1/32'
-set protocols ospf parameters router-id '10.1.1.1'
+set protocols ospf area 0 network 192.168.0.0/24
+set protocols ospf area 0 network 10.1.1.1/32
+set protocols ospf parameters router-id 10.1.1.1
 set protocols ospf ldp-sync
 
 set protocols mpls interface eth0
@@ -1111,97 +1940,6 @@ set protocols mpls ldp interface lo
 set protocols mpls ldp interface eth0
 set protocols mpls ldp parameters transport-prefer-ipv4
 set protocols mpls ldp router-id 10.1.1.1
-```
-
-This gives us IGP-LDP synchronization for all non-loopback interfaces with
-a holddown timer of zero seconds:
-
-```none
-Node-1@vyos:~$ show ip ospf mpls ldp-sync
-  eth0
-  LDP-IGP Synchronization enabled: yes
-  Holddown timer in seconds: 0
-  State: Sync achieved
-```
-
-### Enable OSPF with Segment Routing (Experimental):
-
-**Node 1**
-
-```none
-set interfaces loopback lo address 10.1.1.1/32
-set interfaces ethernet eth0 address 192.168.0.1/24
-
-set protocols ospf area 0 network '192.168.0.0/24'
-set protocols ospf area 0 network '10.1.1.1/32'
-set protocols ospf parameters opaque-lsa
-set protocols ospf parameters router-id '10.1.1.1'
-set protocols ospf segment-routing global-block high-label-value '1100'
-set protocols ospf segment-routing global-block low-label-value '1000'
-set protocols ospf segment-routing prefix 10.1.1.1/32 index explicit-null
-set protocols ospf segment-routing prefix 10.1.1.1/32 index value '1'
-```
-
-**Node 2**
-
-```none
-set interfaces loopback lo address 10.1.1.2/32
-set interfaces ethernet eth0 address 192.168.0.2/24
-
-set protocols ospf area 0 network '192.168.0.0/24'
-set protocols ospf area 0 network '10.1.1.2/32'
-set protocols ospf parameters opaque-lsa
-set protocols ospf parameters router-id '10.1.1.2'
-set protocols ospf segment-routing global-block high-label-value '1100'
-set protocols ospf segment-routing global-block low-label-value '1000'
-set protocols ospf segment-routing prefix 10.1.1.2/32 index explicit-null
-set protocols ospf segment-routing prefix 10.1.1.2/32 index value '2'
-```
-
-This gives us MPLS segment routing enabled and labels for far end loopbacks:
-
-```none
-Node-1@vyos:~$ show mpls table
- Inbound Label  Type       Nexthop      Outbound Label
- -----------------------------------------------------------
- 1002           SR (OSPF)  192.168.0.2  IPv4 Explicit Null  <-- Node-2 loopback learned on Node-1
- 15000          SR (OSPF)  192.168.0.2  implicit-null
- 15001          SR (OSPF)  192.168.0.2  implicit-null
-
-Node-2@vyos:~$ show mpls table
- Inbound Label  Type       Nexthop      Outbound Label
- -----------------------------------------------------------
- 1001           SR (OSPF)  192.168.0.1  IPv4 Explicit Null  <-- Node-1 loopback learned on Node-2
- 15000          SR (OSPF)  192.168.0.1  implicit-null
- 15001          SR (OSPF)  192.168.0.1  implicit-null
-```
-
-Here is the routing tables showing the MPLS segment routing label operations:
-
-```none
-Node-1@vyos:~$ show ip route ospf
-Codes: K - kernel route, C - connected, S - static, R - RIP,
-       O - OSPF, I - IS-IS, B - BGP, E - EIGRP, N - NHRP,
-       T - Table, v - VNC, V - VNC-Direct, A - Babel, F - PBR,
-       f - OpenFabric,
-       > - selected route, * - FIB route, q - queued, r - rejected, b - backup
-       t - trapped, o - offload failure
-
-O   10.1.1.1/32 [110/0] is directly connected, lo, weight 1, 00:03:43
-O>* 10.1.1.2/32 [110/1] via 192.168.0.2, eth0, label IPv4 Explicit Null, weight 1, 00:03:32
-O   192.168.0.0/24 [110/1] is directly connected, eth0, weight 1, 00:03:43
-
-Node-2@vyos:~$ show ip route ospf
-Codes: K - kernel route, C - connected, S - static, R - RIP,
-       O - OSPF, I - IS-IS, B - BGP, E - EIGRP, N - NHRP,
-       T - Table, v - VNC, V - VNC-Direct, A - Babel, F - PBR,
-       f - OpenFabric,
-       > - selected route, * - FIB route, q - queued, r - rejected, b - backup
-       t - trapped, o - offload failure
-
-O>* 10.1.1.1/32 [110/1] via 192.168.0.1, eth0, label IPv4 Explicit Null, weight 1, 00:03:36
-O   10.1.1.2/32 [110/0] is directly connected, lo, weight 1, 00:03:51
-O   192.168.0.0/24 [110/1] is directly connected, eth0, weight 1, 00:03:51
 ```
 
 (routing-ospfv3)=
