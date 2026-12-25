@@ -976,8 +976,8 @@ To generate the OTP secret key of `user1`, run on the router:
 generate openconnect username user1 otp-key hotp-time
 ```
 
-In the following configuration, replace the secret key with the one that
-the command prints.
+In the following configuration, replace the secret key with the hexadecimal key
+that the command above prints.
 
 ```none
 set vpn openconnect ssl certificate 'server_cert'
