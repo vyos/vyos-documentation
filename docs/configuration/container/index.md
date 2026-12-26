@@ -524,6 +524,12 @@ Show the local container images.
 Show logs from a given container
 ```
 
+```{opcmd} monitor log container \<containername\>
+
+Continuously monitor the logs of the given container. New log
+entries are streamed as they appear.
+```
+
 ```{opcmd} show container network
 
 Show a list of available container networks.
