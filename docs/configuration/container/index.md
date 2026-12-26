@@ -380,6 +380,16 @@ Define IPv4 and/or IPv6 prefix for a given network name.
 Both IPv4 and IPv6 can be used in parallel.
 ```
 
+```{cfgcmd} set container network \<name\> gateway \<address\>
+
+Set the gateway address used for this network. One IPv4 and one IPv6
+gateway can be configured.
+
+If no gateway is set, the first address of the prefix is used as the
+gateway. This address is reserved by the engine and cannot be assigned
+to a container.
+```
+
 ```{cfgcmd} set container network \<name\> type bridge
 
 Attach containers on this network to an internal bridge on the host.
