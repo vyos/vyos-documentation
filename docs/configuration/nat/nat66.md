@@ -110,6 +110,59 @@ set nat66 destination rule 1 destination group address-group ADR-INSIDE-v6
 set nat66 destination rule 1 translation address 'fc01::/64'
 ```
 
+## Traffic Filters
+
+Traffic filters control which packets the defined NAT66 rules apply
+to. {ref}`source-nat66` rules support the `outbound-interface` filter,
+and {ref}`destination-nat66` rules support the `inbound-interface`
+filter.
+
+- **outbound-interface** - applicable only to {ref}`source-nat66`. It
+  configures the interface which is used for the outside traffic that
+  this translation rule applies to. Interface groups, inverted
+  selection and wildcard, are also supported.
+
+  Example:
+
+  ```none
+  set nat66 source rule 1 outbound-interface name 'eth0'
+  set nat66 source rule 2 outbound-interface name 'bond1*'
+  set nat66 source rule 3 outbound-interface name '!vtun2'
+  set nat66 source rule 4 outbound-interface group 'WAN'
+  set nat66 source rule 5 outbound-interface group '!LAN'
+  ```
+
+- **inbound-interface** - applicable only to {ref}`destination-nat66`.
+  It configures the interface on which the traffic this translation
+  rule applies to arrives. Traffic from an external network destined
+  for an internal server arrives on the external-facing interface.
+  Interface groups, inverted selection and wildcard, are also
+  supported.
+
+  Example:
+
+  ```none
+  set nat66 destination rule 1 inbound-interface name 'eth0'
+  set nat66 destination rule 2 inbound-interface name 'bond1*'
+  set nat66 destination rule 3 inbound-interface name '!vtun2'
+  set nat66 destination rule 4 inbound-interface group 'LAN'
+  set nat66 destination rule 5 inbound-interface group '!WAN'
+  ```
+
+Define an interface group with
+`set firewall group interface-group`, as described on the
+{doc}`firewall groups </configuration/firewall/groups>` page. Prepend
+`!` to the group name to match all interfaces that are not members of
+the group.
+
+You cannot use `outbound-interface name` and `outbound-interface
+group` in the same rule. Otherwise, the commit fails. The same applies
+to `inbound-interface name` and `inbound-interface group`.
+
+The referenced interface group must exist. Otherwise, the commit
+fails. If the group exists but has no members, the commit prints a
+warning; a group that only has a description set does not trigger
+the warning.
 
 ## Configuration Examples
 
@@ -145,7 +198,7 @@ set service router-advert interface br1 prefix ::/0
 ```
 
 Use the following topology to translate internal user local addresses
-(`fc::/7`) to DHCPv6-PD provided prefixes from an ISP connected to
+(`fc00::/7`) to DHCPv6-PD provided prefixes from an ISP connected to
 a VyOS HA pair.
 
 :::{figure} /_static/images/vyos_1_5_nat66_dhcpv6_wdummy.webp
@@ -241,3 +294,24 @@ Rule    Packets    Bytes    Interface
 30      8093       669445   bond0.20
 40      2446       216912   bond0.20
 ```
+
+A NAT66 rule can match an interface group instead of a single
+interface name. The following rules translate traffic from the
+`fc01::/64` prefix that leaves through any interface in the `WAN`
+interface group, and traffic from the `fc03::/64` prefix that leaves
+through all other interfaces:
+
+```none
+set firewall group interface-group WAN interface eth1
+set firewall group interface-group WAN interface eth2
+set nat66 source rule 1 outbound-interface group 'WAN'
+set nat66 source rule 1 source prefix 'fc01::/64'
+set nat66 source rule 1 translation address 'fc00::/64'
+set nat66 source rule 2 outbound-interface group '!WAN'
+set nat66 source rule 2 source prefix 'fc03::/64'
+set nat66 source rule 2 translation address 'fc04::/64'
+commit
+```
+
+Traffic from `fc03::/64` that leaves through `eth1`, a member of
+`WAN`, matches neither rule and is not translated.
