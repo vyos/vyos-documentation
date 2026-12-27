@@ -46,6 +46,21 @@ Set the SSL certificate \<name\> for service \<name\>. You can define
 multiple certificates.
 ```
 
+```{cfgcmd} set load-balancing haproxy service \<name\> alpn \<http1.1|http2\>
+
+Select the HTTP versions offered to clients through Application-Layer
+Protocol Negotiation (ALPN). Set both values to offer HTTP/2 with an
+HTTP/1.1 fallback. The default is `http1.1`, so HTTP/2 must be enabled
+explicitly.
+
+On a service with an SSL certificate the protocols are negotiated during
+the TLS handshake. Without SSL, `http2` alone accepts cleartext HTTP/2
+only.
+
+The service must be in `http` mode to use `http2`, otherwise the commit
+fails.
+```
+
 ```{cfgcmd} set load-balancing haproxy service \<name\> http-response-headers \<header-name\> value \<header-value\>
 
 Set custom HTTP headers to include in all responses.
@@ -188,6 +203,30 @@ Use SSL encryption for backend requests without validating the server
 certificate.
 ```
 
+<<<<<<< HEAD
+=======
+```{cfgcmd} set load-balancing haproxy backend \<name\> ssl checks-only
+
+Use SSL for health checks only, forwarded traffic is passed through
+unchanged. Requires ``no-verify`` or ``ca-certificate``, and ``check``
+on at least one server.
+```
+
+```{cfgcmd} set load-balancing haproxy backend \<name\> alpn \<http1.1|http2\>
+
+Select the HTTP versions used towards the backend servers. The default is
+`http1.1`.
+
+With `ssl ca-certificate` or `ssl no-verify` the protocol is negotiated
+through ALPN, and both values can be set. Without SSL for the forwarded
+traffic, including `ssl checks-only`, only one value can be set; `http2`
+then speaks cleartext HTTP/2 to the servers.
+
+The backend must be in `http` mode to use `http2`, otherwise the commit
+fails.
+```
+
+>>>>>>> 8d309c3 (haproxy: T7304: document alpn for service and backend)
 ```{cfgcmd} set load-balancing haproxy backend \<name\> http-response-headers \<header-name\> value \<header-value\>
 
 Set custom HTTP headers to include in all responses from the backend.
