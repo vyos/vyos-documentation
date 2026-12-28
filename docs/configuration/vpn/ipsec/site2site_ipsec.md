@@ -27,11 +27,11 @@ VyOS supports two types of site-to-site VPN: **policy-based** and
 
 ## Site-to-site VPN types
 
-- **Policy-based VPN:** Each tunnel defines a local prefix and a remote prefix.
-  When the source address of an outbound packet matches a local prefix of a
-  tunnel and the destination address matches a remote prefix of the same
-  tunnel, the router encrypts, authenticates, and forwards the packet to the
-  peer. Each tunnel has its own IPsec {abbr}`SA (Security Association)`, and
+- **Policy-based VPN:** Each tunnel defines traffic matching criteria
+  such as remote and local prefix, protocol, or port.
+  When a packet matches tunnel criteria, the router encrypts, authenticates,
+  and forwards the packet to the peer.
+  Each tunnel has its own IPsec {abbr}`SA (Security Association)`, and
   the router resets or renews each SA without affecting the other tunnels
   between the peers.
 
@@ -82,9 +82,9 @@ the **responder**:
 - **Initiator:** Starts the IKE negotiation to establish the tunnel.
 - **Responder:** Waits for and responds to IKE requests from the peer.
 
-If both peers have static, reachable IP addresses, configure either peer as the
-initiator and the other as the responder. If one peer is behind NAT or uses a
-dynamic IP address, configure that peer as the initiator and the peer with the
+If both peers have static, globally-reachable IP addresses, either peer can be an initiator.
+If one peer is behind NAT or uses a
+dynamic IP address, configure that peer as the initiator and the peer with a
 static IP address as the responder.
 
 With the following options, the initiator establishes the tunnel on commit and
@@ -186,7 +186,7 @@ described in {ref}`IPsec general information <ipsec_general>`.
 #### RSA keys
 
 For RSA authentication, each peer needs an RSA private key, an RSA public key,
-and the RSA public key shared by the other peer.
+and the RSA public key of the other peer.
 
 During IKE authentication, the router signs data with its RSA private key, which
 stays on the router, and sends the signature to the peer. The peer
