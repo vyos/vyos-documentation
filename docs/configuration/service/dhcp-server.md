@@ -22,6 +22,12 @@ address.
    Entry will have format: `<shared-network-name>_<hostname>.<domain-name>`
 ```
 
+```{cfgcmd} set service dhcp-server allocator [ iterative | random | flq ]
+
+   Set the DHCP server's default allocator for unused IP addresses.
+   This setting will be inherited by all shared networks and subnets unless
+   the same option is set locally.
+```
 
 #### Shared network options
 
@@ -29,6 +35,12 @@ address.
 The following DHCP options apply to an entire shared network. All subnets
 inherit these values unless the same option is set locally.
 
+```{cfgcmd} set service dhcp-server shared-network-name \<name\> allocator [ iterative | random | flq ]
+
+   Set the allocator for unused IP addresses for this shared network.
+   This setting will be inherited by all subnets in this shared network unless
+   the same option is overridden at a specific subnet.
+```
 
 ```{cfgcmd} set service dhcp-server shared-network-name \<name\> option bootfile-name \<filename\>
 
@@ -249,6 +261,12 @@ This configuration parameter is required and must be unique to each subnet.
 It is required to map subnets to lease file entries.
 ```
 
+```{cfgcmd} set service dhcp-server shared-network-name \<name\> subnet \<subnet\> allocator [ iterative | random | flq ]
+
+Set the allocator for this specific subnet. This configures the distribution 
+strategy for unused IP addresses.
+```
+
 
 ```{cfgcmd} set service dhcp-server shared-network-name \<name\> subnet \<subnet\> option default-router \<address\>
 
@@ -331,6 +349,40 @@ Unifi controller at `172.16.100.1` to clients of that subnet.
 ```none
 set service dhcp-server shared-network-name 'NET1' subnet
 '172.18.201.0/24' option vendor-option ubiquiti unifi-controller '172.16.100.1'
+```
+
+#### Allocators
+
+Kea offers a few allocators to choose from. They allow the administrator to 
+select a distribution strategy for unused IP addresses.
+
+* **iterative**: Distributes unused IP addresses sequentially. This is the 
+server default if not configured.
+
+* **random**: The next unused IP address to hand out is chosen at random.
+
+* **flq**: Free Lease Queue. Unused IP addresses are distributed from in-memory 
+queues for rapid performance. Use with caution - consumes more memory and may 
+delay server startup and reconfiguration times, especially for subnets 
+wider than /16.
+
+```{cfgcmd} set service dhcp-server allocator [ iterative | random | flq ]
+
+   Set the DHCP server's default allocator for unused IP addresses.
+   This setting will be inherited by all shared networks and subnets unless
+   the same option is overridden locally.
+```
+
+```{cfgcmd} set service dhcp-server shared-network-name \<name\> allocator [ iterative | random | flq ]
+
+   Set the allocator for unused IP addresses for this shared network.
+   This setting will be inherited by all subnets in this shared network unless
+   the same option is overridden at a specific subnet.
+```
+
+```{cfgcmd} set service dhcp-server shared-network-name \<name\> subnet \<subnet\> allocator [ iterative | random | flq ]
+
+   Set the allocator for unused IP addresses for this specific subnet.
 ```
 
 #### Dynamic DNS Update (RFC 2136)
