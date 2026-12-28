@@ -13,7 +13,7 @@ myst:
 # IPsec site-to-site VPN
 
 A site-to-site VPN connects two networks over an untrusted network, such as the
-internet. IPsec secures traffic between the networks. The two routers act as
+Internet. IPsec secures traffic between the networks. The two routers act as
 IPsec peers: they negotiate cryptographic keys and security parameters and apply
 them to traffic. The secured connection between the peers is called a
 **tunnel**. The peers can have multiple tunnels, each securing different
