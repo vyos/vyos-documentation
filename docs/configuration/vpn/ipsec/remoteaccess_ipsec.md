@@ -14,7 +14,7 @@ myst:
 
 A remote-access VPN, also known as a road-warrior VPN, connects individual
 client devices, such as laptops and phones, to a private network over an
-untrusted network, such as the internet. In VyOS, the router acts as the VPN
+untrusted network, such as the Internet. In VyOS, the router acts as the VPN
 server: it accepts incoming client connections, authenticates clients, and
 assigns them virtual IP addresses.
 
@@ -44,6 +44,9 @@ CA certificates that signed the clients' X.509 certificates.
 
 When `server-mode` is set to `x509`, install the CA certificate that signed
 the router's X.509 certificate on each client.
+
+Let's assume you want to name your certificate authority `ca_root`
+(the name is arbitrary and you are free to use any name in your setup).
 
 To generate a CA certificate, run the following command in configuration mode:
 
@@ -326,8 +329,10 @@ set vpn ipsec remote-access connection rw esp-group ESP-GROUP
 
 **Assign an IKE group to the specified remote-access connection.**
 
-The IKE group must exist and use `key-exchange ikev2`. A remote-access
-connection requires an IKE group. Otherwise, the commit fails.
+This option is required for every remote-access connection.
+
+The specified IKE group must exist and use `key-exchange ikev2`.
+Otherwise, the commit fails.
 ````
 
 Example:
@@ -344,7 +349,7 @@ connection.**
 The router accepts connections from clients on this address. With `any`, the
 router accepts connections on any local address.
 
-If the router is behind NAT, set the address of the router's interface, not
+If the router is behind NAT, set this option the local address of the router's interface, not
 the public NAT address.
 
 A remote-access connection requires `local-address` or `dhcp-interface`.
