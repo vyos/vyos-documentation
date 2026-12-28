@@ -138,16 +138,27 @@ set container name mysql-server environment MYSQL_ROOT_PASSWORD value 'root_pwd'
 ```
 ```{cfgcmd} set container name \<name\> port \<portname\> destination \<portnumber\>
 ```
+```{cfgcmd} set container name \<name\> port \<portname\> listen-address \<address\>
+```
 ```{cfgcmd} set container name \<name\> port \<portname\> protocol \<tcp | udp\>
 
 Publish a port for the container.
 - **source**: Port on the host
 - **destination**: Port on the container
+- **listen-address**: Local IP address on the host the published port
+listens on. Multiple addresses are allowed, the port is published on
+each address. If omitted, the port listens on all local addresses.
 
 :::{code-block} none
 set container name zabbix-web-nginx-mysql port http source 80
 set container name zabbix-web-nginx-mysql port http destination 8080
 set container name zabbix-web-nginx-mysql port http protocol tcp
+:::
+
+:::{code-block} none
+set container name zabbix-web-nginx-mysql port https source 8443
+set container name zabbix-web-nginx-mysql port https destination 8443
+set container name zabbix-web-nginx-mysql port https listen-address '192.0.2.10'
 :::
 
 :::{note}
