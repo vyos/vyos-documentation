@@ -1,114 +1,163 @@
-# RSA-Keys
+---
+myst:
+  html_meta:
+    description: |
+      Generate RSA key pairs on VyOS and exchange the public keys between IPsec
+      site-to-site peers, including a peer with a dynamic IP address.
+    keywords: rsa, key-pair, pki, ipsec, site-to-site, vpn, dynamic address
+---
 
-```{todo}
-Convert raw command blocks in this file to cfgcmd/opcmd
-directives for command coverage tracking.
-```
+(rsa-keys)=
 
-RSA can be used for services such as key exchanges and for encryption purposes.
-To make IPSec work with dynamic address on one/both sides, we will have to use
-RSA keys for authentication. They are very fast and easy to setup.
+# RSA keys
 
-First, on both routers run the operational command "generate pki key-pair
-install \<key-pair name>". You may choose different length than 2048 of course.
+{abbr}`RSA (Rivest-Shamir-Adleman)` keys are used for encryption and digital
+signatures. They come in pairs: a private key, which the owner keeps secret,
+and a matching public key, which the owner shares. A signature created with the
+private key is verified with the public key.
+
+In VyOS, RSA key pairs are used by IPsec peers to authenticate each other. A
+key pair is generated on each router. Its private key stays on the router, and
+its public key is configured on the peer. During
+{abbr}`IKE (Internet Key Exchange)` authentication, the router signs data with
+its private key, and the peer verifies the signature with the router's public
+key. The peers identify each other by IDs, so a peer with a dynamic IP address
+can authenticate to a peer with a static IP address.
+
+## Configuration
+
+To configure RSA keys for a site-to-site peer, see
+{ref}`IPsec site-to-site VPN <site2site-ipsec>`.
+
+## Operation
+
+### Generate keys
+
+````{opcmd} generate pki key-pair install \<name\>
+
+Generate an RSA, {abbr}`DSA (Digital Signature Algorithm)`, or
+{abbr}`EC (Elliptic Curve)` key pair with the specified name.
+
+The command prompts for the key type, the key size, a passphrase for the
+private key, and whether to install each key. Press Enter to accept the default
+value, shown in parentheses or as an uppercase letter in brackets (for example,
+`Y` in `[Y/n]`). This generates a 2048-bit RSA key pair with an unencrypted
+private key.
+
+When run from configuration mode with `run`, the command then adds the keys to
+the configuration. The keys take effect after the commit. In operational mode,
+the output instead lists the commands for adding the keys to the configuration
+manually. Enter them in configuration mode.
+````
+
+### Exchange public keys
+
+Each router needs the other router's public key. Follow these steps to exchange
+the public keys of a router and its peer:
+
+1. On the router, display its public key. Enter the following command in
+   configuration mode, without `run`. Otherwise, the command fails.
+
+   ```none
+   show pki key-pair <local-name> public key
+   ```
+
+2. On the peer, add the public key to the configuration:
+
+   ```none
+   set pki key-pair <remote-name> public key '<key>'
+   ```
+
+   Use a name that differs from the name of the key pair generated on the peer.
+   Otherwise, the router's public key replaces the peer's own public key.
+
+3. Commit the configuration.
+
+4. Copy the peer's public key to the router: display it on the peer as in
+   step 1, add it on the router as in step 2, and commit the configuration.
+
+## Example
+
+### Peer with a dynamic IP address
+
+The following example connects two sites with a policy-based VPN. The routers
+PEER1 and PEER2 secure the traffic between the LANs `192.168.0.0/24` and
+`192.168.1.0/24`. PEER1 obtains its IP address through DHCP and is the
+initiator. PEER2 has a static IP address and is the responder. On each router,
+`LOCAL-KEY` is the router's key pair, and `REMOTE-KEY` holds the peer's public
+key.
+
+#### Router configuration
+
+PEER1:
 
 ```none
-vyos@left# run generate pki key-pair install ipsec-LEFT
-Enter private key type: [rsa, dsa, ec] (Default: rsa)
-Enter private key bits: (Default: 2048)
-Note: If you plan to use the generated key on this router, do not encrypt the private key.
-Do you want to encrypt the private key with a passphrase? [y/N] N
-Configure mode commands to install key pair:
-Do you want to install the public key? [Y/n] Y
-set pki key-pair ipsec-LEFT public key 'MIIBIjANBgkqh...'
-Do you want to install the private key? [Y/n] Y
-set pki key-pair ipsec-LEFT private key 'MIIEvgIBADAN...'
-[edit]
-```
-
-Configuration commands will display.
-Note the command with the public key
-(set pki key-pair ipsec-LEFT public key 'MIIBIjANBgkqh...').
-Then do the same on the opposite router:
-
-```none
-vyos@left# run generate pki key-pair install ipsec-RIGHT
-```
-
-Note the command with the public key
-(set pki key-pair ipsec-RIGHT public key 'FAAOCAQ8AMII...').
-
-The noted public keys should be entered on the opposite routers.
-
-On the LEFT:
-
-```none
-set pki key-pair ipsec-RIGHT public key 'FAAOCAQ8AMII...'
-```
-
-On the RIGHT:
-
-```none
-set pki key-pair ipsec-LEFT public key 'MIIBIjANBgkqh...'
-```
-
-Now you are ready to setup IPsec. The key points:
-1. Since both routers do not know their effective public addresses,
-   we set the local-address of the peer to "any".
-2. On the initiator, we set the peer address to its public address,
-   but on the responder we only set the id.
-3. On the initiator, we need to set the remote-id option so that it
-   can identify IKE traffic from the responder correctly.
-4. On the responder, we need to set the local id so that initiator
-   can know who's talking to it for the point #3 to work.
-
-On the LEFT (static address):
-
-```none
+set interfaces ethernet eth0 address dhcp
+set interfaces ethernet eth1 address 192.168.0.1/24
 set vpn ipsec interface eth0
-
-set vpn ipsec esp-group MyESPGroup proposal 1 encryption aes128
-set vpn ipsec esp-group MyESPGroup proposal 1 hash sha1
-
-set vpn ipsec ike-group MyIKEGroup proposal 1 dh-group 2
-set vpn ipsec ike-group MyIKEGroup proposal 1 encryption aes128
-set vpn ipsec ike-group MyIKEGroup proposal 1 hash sha1
-
-set vpn ipsec site-to-site peer @RIGHT authentication id LEFT
-set vpn ipsec site-to-site peer @RIGHT authentication mode rsa
-set vpn ipsec site-to-site peer @RIGHT authentication rsa local-key ipsec-LEFT
-set vpn ipsec site-to-site peer @RIGHT authentication rsa remote-key ipsec-RIGHT
-set vpn ipsec site-to-site peer @RIGHT authentication remote-id RIGHT
-set vpn ipsec site-to-site peer @RIGHT default-esp-group MyESPGroup
-set vpn ipsec site-to-site peer @RIGHT ike-group MyIKEGroup
-set vpn ipsec site-to-site peer @RIGHT local-address 192.0.2.10
-set vpn ipsec site-to-site peer @RIGHT connection-type none
-set vpn ipsec site-to-site peer @RIGHT tunnel 1 local prefix 192.168.99.1/32  # Additional loopback address on the local
-set vpn ipsec site-to-site peer @RIGHT tunnel 1 remote prefix 192.168.99.2/32 # Additional loopback address on the remote
+set vpn ipsec ike-group IKE-GROUP key-exchange ikev2
+set vpn ipsec ike-group IKE-GROUP close-action start
+set vpn ipsec ike-group IKE-GROUP dead-peer-detection action restart
+set vpn ipsec ike-group IKE-GROUP proposal 10 dh-group 14
+set vpn ipsec ike-group IKE-GROUP proposal 10 encryption aes256
+set vpn ipsec ike-group IKE-GROUP proposal 10 hash sha256
+set vpn ipsec esp-group ESP-GROUP proposal 10 encryption aes256
+set vpn ipsec esp-group ESP-GROUP proposal 10 hash sha256
+set vpn ipsec site-to-site peer PEER2 authentication mode rsa
+set vpn ipsec site-to-site peer PEER2 authentication local-id peer1.example.com
+set vpn ipsec site-to-site peer PEER2 authentication remote-id peer2.example.com
+set vpn ipsec site-to-site peer PEER2 authentication rsa local-key LOCAL-KEY
+set vpn ipsec site-to-site peer PEER2 authentication rsa remote-key REMOTE-KEY
+set vpn ipsec site-to-site peer PEER2 connection-type initiate
+set vpn ipsec site-to-site peer PEER2 ike-group IKE-GROUP
+set vpn ipsec site-to-site peer PEER2 default-esp-group ESP-GROUP
+set vpn ipsec site-to-site peer PEER2 local-address any
+set vpn ipsec site-to-site peer PEER2 remote-address 198.51.100.2
+set vpn ipsec site-to-site peer PEER2 tunnel 1 local prefix 192.168.0.0/24
+set vpn ipsec site-to-site peer PEER2 tunnel 1 remote prefix 192.168.1.0/24
 ```
 
-On the RIGHT (dynamic address):
+PEER2:
 
 ```none
+set interfaces ethernet eth0 address 198.51.100.2/30
+set interfaces ethernet eth1 address 192.168.1.1/24
+set protocols static route 0.0.0.0/0 next-hop 198.51.100.1
 set vpn ipsec interface eth0
-
-set vpn ipsec esp-group MyESPGroup proposal 1 encryption aes128
-set vpn ipsec esp-group MyESPGroup proposal 1 hash sha1
-
-set vpn ipsec ike-group MyIKEGroup proposal 1 dh-group 2
-set vpn ipsec ike-group MyIKEGroup proposal 1 encryption aes128
-set vpn ipsec ike-group MyIKEGroup proposal 1 hash sha1
-
-set vpn ipsec site-to-site peer 192.0.2.10 authentication id RIGHT
-set vpn ipsec site-to-site peer 192.0.2.10 authentication mode rsa
-set vpn ipsec site-to-site peer 192.0.2.10 authentication rsa local-key ipsec-RIGHT
-set vpn ipsec site-to-site peer 192.0.2.10 authentication rsa remote-key ipsec-LEFT
-set vpn ipsec site-to-site peer 192.0.2.10 authentication remote-id LEFT
-set vpn ipsec site-to-site peer 192.0.2.10 connection-type initiate
-set vpn ipsec site-to-site peer 192.0.2.10 default-esp-group MyESPGroup
-set vpn ipsec site-to-site peer 192.0.2.10 ike-group MyIKEGroup
-set vpn ipsec site-to-site peer 192.0.2.10 local-address any
-set vpn ipsec site-to-site peer 192.0.2.10 tunnel 1 local prefix 192.168.99.2/32  # Additional loopback address on the local
-set vpn ipsec site-to-site peer 192.0.2.10 tunnel 1 remote prefix 192.168.99.1/32 # Additional loopback address on the remote
+set vpn ipsec ike-group IKE-GROUP key-exchange ikev2
+set vpn ipsec ike-group IKE-GROUP proposal 10 dh-group 14
+set vpn ipsec ike-group IKE-GROUP proposal 10 encryption aes256
+set vpn ipsec ike-group IKE-GROUP proposal 10 hash sha256
+set vpn ipsec esp-group ESP-GROUP proposal 10 encryption aes256
+set vpn ipsec esp-group ESP-GROUP proposal 10 hash sha256
+set vpn ipsec site-to-site peer PEER1 authentication mode rsa
+set vpn ipsec site-to-site peer PEER1 authentication local-id peer2.example.com
+set vpn ipsec site-to-site peer PEER1 authentication remote-id peer1.example.com
+set vpn ipsec site-to-site peer PEER1 authentication rsa local-key LOCAL-KEY
+set vpn ipsec site-to-site peer PEER1 authentication rsa remote-key REMOTE-KEY
+set vpn ipsec site-to-site peer PEER1 connection-type none
+set vpn ipsec site-to-site peer PEER1 ike-group IKE-GROUP
+set vpn ipsec site-to-site peer PEER1 default-esp-group ESP-GROUP
+set vpn ipsec site-to-site peer PEER1 local-address 198.51.100.2
+set vpn ipsec site-to-site peer PEER1 remote-address any
+set vpn ipsec site-to-site peer PEER1 tunnel 1 local prefix 192.168.1.0/24
+set vpn ipsec site-to-site peer PEER1 tunnel 1 remote prefix 192.168.0.0/24
 ```
 
+#### Verification
+
+To check the IKE SA with the peer, run the following command on either router:
+
+```none
+show vpn ike sa
+```
+
+The output lists the IKE SA. Its state is `up`.
+
+To check the IPsec SA of tunnel 1, run the following command on either router:
+
+```none
+show vpn ipsec sa
+```
+
+The output lists the IPsec SA. Its state is `up`.
