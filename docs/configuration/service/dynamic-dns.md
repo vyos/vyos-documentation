@@ -221,21 +221,37 @@ Example:
 set service dns dynamic name VyOS-DNS address web skip 'Current IP Address:'
 ```
 
-### Direct DNS update (RFC 2136)
+### Direct DNS update ([RFC 2136][rfc2136])
 
-```{cfgcmd} set service dns dynamic name \<service-name\> key \<filename\>
+```{cfgcmd} set service dns dynamic name \<service-name\> tsig-key \<key-name\> secret \<secret\>
 
-**Configure the file containing the {abbr}`TSIG (Transaction Signature)`
-key used to authenticate direct DNS update messages.**
+**Configure the {abbr}`TSIG (Transaction Signature)` key used to
+authenticate direct DNS update messages.**
 
-The file must be within the `/config/auth` directory. Required when
-`protocol` is `nsupdate`; other protocols use `password` instead.
+`<key-name>` and `<secret>` must match the key on the DNS server.
+`<secret>` is a random base64-encoded secret, for example generated with
+`tsig-keygen`. Exactly one key is required when `protocol` is `nsupdate`;
+other protocols use `password` instead.
 ```
 
 Example:
 
 ```none
-set service dns dynamic name VyOS-DNS key /config/auth/my.key
+set service dns dynamic name VyOS-DNS tsig-key ddns-key.vyos.io secret '<secret>'
+```
+
+```{cfgcmd} set service dns dynamic name \<service-name\> tsig-key \<key-name\> algorithm \<md5 | sha1 | sha224 | sha256 | sha384 | sha512\>
+
+**Configure the algorithm of the TSIG key.**
+
+Must match the algorithm of the key on the DNS server. The default is
+`sha256`.
+```
+
+Example:
+
+```none
+set service dns dynamic name VyOS-DNS tsig-key ddns-key.vyos.io algorithm sha512
 ```
 
 ### Hosted (provider-based) DNS update
@@ -261,7 +277,7 @@ set service dns dynamic name dedyn username myusername
 **Configure the password, or provider API token, presented in HTTP(S)
 update requests to the dynamic DNS provider.**
 
-Required for every protocol except `nsupdate`, which uses `key` instead.
+Required for every protocol except `nsupdate`, which uses `tsig-key` instead.
 ```
 
 Example:
@@ -272,17 +288,17 @@ set service dns dynamic name dedyn password mypassword
 
 ## Examples
 
-### Direct DNS update ([RFC 2136](https://datatracker.ietf.org/doc/html/rfc2136))
+### Direct DNS update ([RFC 2136][rfc2136])
 
 The following example registers the DNS record `example.vyos.io` on the
 DNS server `ns1.vyos.io`, keeps it updated with the current IP address
-of `eth0`, authenticates updates with the TSIG key at
-`/config/auth/my.key`, and sets a TTL of 300 seconds.
+of `eth0`, authenticates updates with the TSIG key
+`ddns-key.vyos.io`, and sets a TTL of 300 seconds.
 
 ```none
 set service dns dynamic name VyOS-DNS address interface 'eth0'
 set service dns dynamic name VyOS-DNS description 'RFC 2136 dynamic DNS service'
-set service dns dynamic name VyOS-DNS key '/config/auth/my.key'
+set service dns dynamic name VyOS-DNS tsig-key 'ddns-key.vyos.io' secret '<secret>'
 set service dns dynamic name VyOS-DNS server 'ns1.vyos.io'
 set service dns dynamic name VyOS-DNS zone 'vyos.io'
 set service dns dynamic name VyOS-DNS host-name 'example.vyos.io'
@@ -300,9 +316,11 @@ vyos@vyos# show service dns dynamic
      }
      description "RFC 2136 dynamic DNS service"
      host-name example.vyos.io
-     key /config/auth/my.key
      protocol nsupdate
      server ns1.vyos.io
+     tsig-key ddns-key.vyos.io {
+         secret <secret>
+     }
      ttl 300
      zone vyos.io
  }
@@ -350,3 +368,5 @@ set service dns dynamic name dedyn ip-version 'ipv6'
 set service dns dynamic name dedyn server 'update6.dedyn.io'
 set service dns dynamic name dedyn address interface 'eth0'
 ```
+
+[rfc2136]: https://datatracker.ietf.org/doc/html/rfc2136
