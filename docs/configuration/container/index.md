@@ -302,6 +302,15 @@ setdomainname)
 - **sys-time**: Permission to set system clock
 ```
 
+```{cfgcmd} set container name \<name\> privileged
+
+Grant root capabilities to the container. The container is run with all
+capabilities and access to all host devices, and the usual security
+restrictions are lifted. Use it only with trusted images.
+
+The command translates to "--privileged" when the container is created.
+```
+
 ```{cfgcmd} set container name \<name\> sysctl parameter \<parameter\> value \<value\>
 
 Set container sysctl values.
