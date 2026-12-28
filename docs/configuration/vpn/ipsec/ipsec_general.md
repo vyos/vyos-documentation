@@ -25,7 +25,7 @@ protections apply depends on the IPsec security protocol used:
 
 - {abbr}`ESP (Encapsulating Security Payload)`, defined in {rfc}`4303`, encrypts
   packet data and optionally authenticates packets and verifies their integrity.
-  The outer IP header is not protected.
+  The outer IP header is not encrypted.
 
 VyOS currently supports only ESP.
 
@@ -36,15 +36,13 @@ modes, depending on which parts of an IP packet need protection:
   and data of the upper-layer protocol, such as TCP or UDP. The original IP
   header is kept to route the packet, and the security protocol header is
   inserted after it. ESP encrypts the payload, optionally authenticates it, and
-  leaves the IP header unprotected. AH authenticates the payload and unchanging
-  IP header fields, without encryption.
+  leaves the IP header unprotected.
 
 - **Tunnel mode**: Both protocols protect the whole original IP packet. It is
   encapsulated in a new IP packet, whose header is used for routing. The
   security protocol header is placed between the new header and the original
   packet. ESP encrypts the original packet, optionally authenticates it, and
-  leaves the new header unprotected. AH authenticates the original packet and
-  unchanging fields of the new header, without encryption.
+  leaves the new header unprotected.
 
 ```{figure} /_static/images/ESP_AH.webp
 :alt: Packet layout for AH and ESP in transport and tunnel modes
