@@ -464,7 +464,113 @@ Example:
 set service monitoring telegraf influxdb url 'http://r1.influxdb2.local'
 ```
 
-#### Example
+#### InfluxDB and TLS
+
+The following options define how the router verifies the certificate of the
+InfluxDB server and which client certificate the router presents to the server.
+They apply only when the `url` starts with `https://`. If any `tls` option is
+configured and the `url` does not start with `https://`, the commit fails.
+
+For an `https://` url with no `tls` option configured, the router verifies the
+certificate presented by the InfluxDB server against the router's trusted
+{abbr}`CA (Certificate Authority)` certificates and does not present a client
+certificate.
+
+```{cfgcmd} set service monitoring telegraf influxdb tls ca-certificate \<name\>
+
+**Configure the {abbr}`PKI (Public Key Infrastructure)` CA certificate that
+the router uses to verify the certificate presented by the InfluxDB server.**
+
+The router writes the specified CA certificate to
+`/run/telegraf/certs/influxdb-ca.pem`.
+
+The specified CA certificate must already be configured under `pki ca`, and
+`tls insecure` must not be set. Otherwise, the commit fails.
+```
+
+Example:
+
+```none
+set service monitoring telegraf influxdb tls ca-certificate 'influx-ca'
+```
+
+```{cfgcmd} set service monitoring telegraf influxdb tls certificate \<name\>
+
+**Configure the PKI certificate that the router presents to the InfluxDB server
+as its client certificate.**
+
+The specified certificate must already be configured under `pki certificate`
+and include a private key that is not password protected. Otherwise, the commit
+fails.
+
+The router sends the client certificate together with the intermediate CA
+certificates of the issuing chain that are configured under `pki ca`, including
+the root CA certificate. To verify the client certificate, the server only
+needs the root CA certificate among its trusted CA certificates.
+
+The client certificate can be an
+{abbr}`ACME (Automatic Certificate Management Environment)` certificate
+configured under `pki certificate <name> acme`. When the router renews the ACME
+certificate, the renewed certificate replaces the previous client certificate.
+```
+
+Example:
+
+```none
+set service monitoring telegraf influxdb tls certificate 'telegraf-client'
+```
+
+```{note}
+The server can reject a client certificate whose Extended Key Usage extension
+does not include `clientAuth` (TLS client authentication). Many public CAs,
+including ACME CAs, no longer issue certificates with `clientAuth`. To avoid
+this rejection, use a certificate that includes `clientAuth`, such as one
+issued by a private CA.
+```
+
+```{cfgcmd} set service monitoring telegraf influxdb tls insecure
+
+**Disable verification of the certificate presented by the InfluxDB server.**
+
+The router still encrypts the connection, but accepts any certificate presented
+by the InfluxDB server and any host name in that certificate. The router
+therefore cannot detect a server that impersonates the InfluxDB server. Use
+this option only for testing.
+
+The `tls ca-certificate` option must not be set. Otherwise, the commit fails.
+```
+
+Example:
+
+```none
+set service monitoring telegraf influxdb tls insecure
+```
+
+```{cfgcmd} set service monitoring telegraf influxdb tls server-name \<fqdn\>
+
+**Configure the InfluxDB server name that the router sends to the server and
+verifies against the certificate presented by the server.**
+
+When opening a connection to the InfluxDB server, the router sends the
+InfluxDB server name so that a server hosting several names can present the
+matching certificate.
+
+If this option is not configured, the router uses the host name or IP address
+in the `url` as the InfluxDB server name. The router does not send an IP
+address to the server and verifies it against the IP addresses listed in the
+certificate.
+
+Use this option if the host name or IP address in the `url` does not match the
+certificate presented by the InfluxDB server.
+```
+
+Example:
+
+```none
+set service monitoring telegraf influxdb tls server-name 'r1.influxdb2.local'
+```
+
+#### Examples
 
 The following example configures Telegraf to write metrics to an
 InfluxDB v2 server at `r1.influxdb2.local` on port 8087, storing them
@@ -477,6 +583,30 @@ set service monitoring telegraf influxdb authentication token 'ZAml9Uy5wrhA...==
 set service monitoring telegraf influxdb bucket 'bucket_vyos'
 set service monitoring telegraf influxdb port '8087'
 set service monitoring telegraf influxdb url 'http://r1.influxdb2.local'
+```
+
+##### TLS with server verification and client certificate
+
+The following example configures the router to write metrics to an InfluxDB v2
+server over HTTPS, verify the certificate presented by the server against the
+CA certificate `influx-ca`, and present the client certificate
+`telegraf-client` to the server.
+
+For details on creating the CA certificate and the client certificate, see
+{doc}`PKI </configuration/pki/index>`.
+
+```none
+set pki ca influx-ca certificate 'MIIDnTCCAoWgAwIBAgIU...'
+set pki certificate telegraf-client certificate 'MIIDqDCCApCgAwIBAgIU...'
+set pki certificate telegraf-client private key 'MIIEvQIBADANBgkqhkiG...'
+
+set service monitoring telegraf influxdb authentication organization 'vyos'
+set service monitoring telegraf influxdb authentication token 'ZAml9Uy5wrhA...=='
+set service monitoring telegraf influxdb bucket 'bucket_vyos'
+set service monitoring telegraf influxdb port '8443'
+set service monitoring telegraf influxdb url 'https://r1.influxdb2.local'
+set service monitoring telegraf influxdb tls ca-certificate 'influx-ca'
+set service monitoring telegraf influxdb tls certificate 'telegraf-client'
 ```
 
 ### Loki
