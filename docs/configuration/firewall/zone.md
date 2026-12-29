@@ -110,6 +110,15 @@ set firewall zone LAN member interface eth2
 set firewall zone WAN member interface 'eth3*'
 ```
 
+The pattern also matches interfaces created later, so you can configure the zone
+before any VPN clients connect. For example, assign all L2TP interfaces to the
+`L2TP` zone and all OpenConnect interfaces to the `SSLVPN` zone:
+
+```none
+set firewall zone L2TP member interface 'l2tp*'
+set firewall zone SSLVPN member interface 'sslvpn*'
+```
+
 ```{cfgcmd} set firewall zone \<name\> member vrf \<vrf\>
 
 **Add a VRF to the specified zone.**
