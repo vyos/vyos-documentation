@@ -4,6 +4,7 @@
 :includehidden: true
 :maxdepth: 1
 
+aws-glb
 broadcast-relay
 config-sync
 conntrack-sync
