@@ -602,6 +602,78 @@ to ensure that the HA partnership is immune to disruption
 :::
 ```
 
+
+The following timers control how quickly a server detects a failed HA peer
+and takes over its clients. Each server sends heartbeats to its peer; the
+next heartbeat is sent `heartbeat-delay` after the previous one was answered
+or failed. If no heartbeat has been answered for longer than
+`max-response-delay`, communication is considered interrupted. The server
+then transitions to the `partner-down` state once more than
+`max-unacked-clients` DHCP clients that the peer is responsible for have
+gone unanswered. With `max-unacked-clients` set to `0`, it does not wait for
+unanswered clients. In `active-passive` mode, the primary server always
+skips this client check. A server that does not serve DHCP clients yet, for
+example while it synchronizes with its peer after a start, skips it as well.
+The server checks these conditions when a heartbeat or a lease update to
+the peer fails, so the transition happens at the latest with the first
+heartbeat that completes after they are met. With the default values,
+failover takes about one minute.
+
+
+```{cfgcmd} set service dhcp-server high-availability heartbeat-delay \<milliseconds\>
+
+Time in milliseconds between the completion of one heartbeat to the HA peer
+(answered or failed) and the sending of the next one. Default value if
+command is not specified is `10000`.
+```
+
+
+```{cfgcmd} set service dhcp-server high-availability max-response-delay \<milliseconds\>
+
+Time in milliseconds since the last answered heartbeat after which
+communication with the HA peer is considered interrupted. Must be greater
+than `heartbeat-delay` and should be several times larger, so that a single
+missed heartbeat does not trigger failover. Default value if command is not
+specified is `60000`.
+```
+
+
+```{cfgcmd} set service dhcp-server high-availability max-ack-delay \<milliseconds\>
+
+Threshold in milliseconds for counting a DHCP client as unacked while
+communication with the HA peer is interrupted. It is compared with the
+`secs` field of the client's DHCP requests, which holds the whole seconds
+the client has been trying to get or renew a lease. A client is counted once
+this time exceeds the threshold, so with the default a client is counted
+from 6 seconds on. Clients that send `secs` as `0` are never counted.
+Default value if command is not specified is `5000`.
+```
+
+
+```{cfgcmd} set service dhcp-server high-availability max-unacked-clients \<number\>
+
+Number of unacked DHCP clients that must be exceeded before the HA peer is
+considered down and the server transitions to the `partner-down` state.
+With a value of `0`, the server does not wait for unacked clients and
+transitions once communication with the peer is considered interrupted.
+Only the `secondary` server in `active-passive` mode and both servers in
+`active-active` mode perform this check, and only while they serve DHCP
+clients. Default value if command is not specified is `0`.
+
+:::{note}
+In small networks, a value greater than `0` may prevent failover
+entirely, since the required number of clients may never send requests
+while the peer is down.
+:::
+
+:::{note}
+With `0`, a server also considers its peer down when only the connection
+between the two servers fails while the peer is still running. Use `0` only
+if a failure of the connection between the HA peers is unlikely, for example
+when they are located close to each other.
+:::
+```
+
 (dhcp-server-v4-static-mapping)=
 
 #### Static mappings
