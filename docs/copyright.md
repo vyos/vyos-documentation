@@ -1,6 +1,6 @@
 # Copyright notice
 
-Copyright (C) 2018-2026, VyOS maintainers and contributors.
+Copyright (C) 2018-2027, VyOS maintainers and contributors.
 
 Permission is granted to make and distribute verbatim copies of this user guide,
 provided the copyright notice and this permission notice are preserved on all
