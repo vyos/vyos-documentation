@@ -39,8 +39,9 @@ VyOS supports two types of site-to-site VPN: **policy-based** and
   {abbr}`VTI (Virtual Tunnel Interface)`. When the routing table directs an
   outbound packet to the VTI, the router encrypts, authenticates, and
   forwards the packet to the peer. All traffic over the VTI shares a single
-  IPsec SA. Adding or removing routes to the VTI changes which traffic is
-  secured between the peers, without modifying the IPsec configuration.
+  IPsec SA, except with `split-by-family`, which uses one SA per address family.
+  Adding or removing routes to the VTI changes which traffic is secured between
+  the peers, without modifying the IPsec configuration.
 
 :::{note}
 If both `tunnel` and `vti` are configured on a peer, the router secures only
@@ -758,6 +759,62 @@ Example:
 set vpn ipsec site-to-site peer PEER-1 vti traffic-selector remote prefix 198.51.100.0/24
 ```
 
+````{cfgcmd} set vpn ipsec site-to-site peer \<name\> vti traffic-selector split-by-family
+
+**Negotiate IPv4 and IPv6 traffic selectors in separate child SAs.**
+
+By default, all prefixes of both address families go into a single child SA
+named `<name>-vti`. A responder can narrow the traffic selectors of a child SA
+to one address family, as some firewalls do in dual-stack mode. The tunnel then
+carries only that family, for example IPv4, and the traffic of the other family
+fails, although both families are configured.
+
+With `split-by-family`, the peer gets one child SA per address family:
+`<name>-vti` for IPv4 and `<name>-vti6` for IPv6. Both use the same VTI and ESP
+group.
+
+If both the local and the remote side have prefixes, an address family needs a
+prefix on both sides. Otherwise, the commit fails. A side without prefixes uses
+the default with both address families. An address family without any prefix
+gets no child SA.
+
+The option cannot be used on a peer that has a `tunnel`. In that case, the
+commit fails.
+````
+
+Set the option on both ends. If only one end has it and the other end starts the
+tunnel, the other end proposes one child SA with both address families, and the
+end with the option narrows it to one address family. With both families
+configured, this is IPv4. The tunnel is up and IPv4 traffic passes, but IPv6
+traffic does not. RFC 7296 allows this narrowing.
+
+The other end starts the tunnel if its `connection-type` is `initiate`, which is
+the default, the peer name does not begin with `@`, and its `remote-address` is
+not `any`. It starts the tunnel again after `reset` on it under the same
+conditions. If only one end has the option, set `connection-type` to `none` on
+the other end and start the tunnel from the end with the option. That end starts
+the tunnel itself with `connection-type initiate` if its peer name does not
+begin with `@` and its `remote-address` is not `any`. With
+`connection-type trap`, it starts the tunnel when matching traffic arrives, but
+not if its peer name begins with `@`.
+
+Example:
+
+```none
+set vpn ipsec site-to-site peer PEER-1 vti bind vti1
+set vpn ipsec site-to-site peer PEER-1 vti traffic-selector local prefix 0.0.0.0/0
+set vpn ipsec site-to-site peer PEER-1 vti traffic-selector local prefix ::/0
+set vpn ipsec site-to-site peer PEER-1 vti traffic-selector remote prefix 0.0.0.0/0
+set vpn ipsec site-to-site peer PEER-1 vti traffic-selector remote prefix ::/0
+set vpn ipsec site-to-site peer PEER-1 vti traffic-selector split-by-family
+```
+
+`show vpn ipsec sa` lists both child SAs once they are established.
+
+`reset vpn ipsec site-to-site peer <name> vti` ends both child SAs and starts
+both again if the peer has `connection-type initiate`, a name that does not
+begin with `@`, and a `remote-address` other than `any`.
+
 ## Operation
 
 ````{opcmd} show vpn ike sa
@@ -840,9 +897,10 @@ if the peer has `connection-type initiate` and a `remote-address` other than
 
 Reset the VTI of the specified site-to-site peer.
 
-The router terminates the IPsec SA of the VTI, and then re-initiates it only if
-the peer has `connection-type initiate` and a `remote-address` other than
-`any`. The peer's IKE SA is not affected.
+The router terminates the IPsec SAs of the VTI, one for each address family with
+`split-by-family`, and then re-initiates them only if the peer has
+`connection-type initiate` and a `remote-address` other than `any`. The peer's
+IKE SA is not affected.
 ````
 
 ````{opcmd} restart ipsec
